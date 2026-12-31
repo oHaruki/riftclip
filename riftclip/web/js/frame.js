@@ -52,7 +52,7 @@ function draw(force) {
   document.body.classList.toggle('slim', page === 'watch' || innerWidth < 1100); if (page !== 'library') choosing = false;
   $('page').classList.toggle('watch', page === 'watch'); document.querySelector('main').classList.toggle('fixed', page === 'watch');
   picked();
-  if (page === 'settings') { if (!$('form')) $('page').replaceChildren(settings()); return; }
+  if (page === 'settings') { if ($('form')?.dataset.channel !== (y.channel?.id || '')) $('page').replaceChildren(settings()); return; }
   ({ watch, home, library })[page]();
 }
 function uploadLine() {

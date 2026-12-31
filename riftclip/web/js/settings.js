@@ -53,7 +53,7 @@ function settings() {
   };
   tabs.append(...Object.entries(PARTS).map(([id, [name, glyph]]) => el('button', { type: 'button', className: 'go', 'data-part': id, onclick: () => turn(id) }, icon(glyph), name)));
   turn(part);
-  return el('form', { id: 'form', onsubmit: e => e.preventDefault(), onchange: e => act(async () => {
+  return el('form', { id: 'form', 'data-channel': channel?.id || '', onsubmit: e => e.preventDefault(), onchange: e => act(async () => {
     const i = e.target, value = i.type === 'checkbox' ? i.checked : i.type === 'range' || i.name === 'fps' ? Number(i.value) : i.value;
     try { await post('/api/config', i.name in TRIGGERS ? { triggers: { [i.name]: value } } : { [i.name]: value }); toast('Saved'); }
     catch (err) { if (i.type === 'checkbox') i.checked = !value; throw err; }

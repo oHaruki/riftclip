@@ -37,9 +37,10 @@ const format = Object.fromEntries(Object.entries({ clock: { hour: '2-digit', min
 const clock = format.clock;
 const date = t => { const d = new Date(t * 1000), now = new Date(), gap = Math.round((now.setHours(0, 0, 0, 0) - new Date(d).setHours(0, 0, 0, 0)) / 864e5); return gap === 0 ? 'Today' : gap === 1 ? 'Yesterday' : d.getFullYear() === now.getFullYear() ? format.day(t) : format.full(t); };
 const day = t => `${date(t)}, ${clock(t)}`;
-const raid = c => c.game === 'tarkov';
-const gameName = c => raid(c) ? 'Escape from Tarkov' : 'League of Legends';
-const titled = c => (raid(c) ? c.mode : c.champion) || gameName(c);
+const gameOf = c => c.game || 'lol';  // empty in lists from before Tarkov
+const league = c => gameOf(c) === 'lol';  // the only one with champions and kills
+const gameName = c => state.games[gameOf(c)] || 'Unknown game';
+const titled = c => (league(c) ? c.champion : c.mode) || gameName(c);
 const outcome = r => r === 'win' ? 'Victory' : r === 'loss' ? 'Defeat' : '';
 const words = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 

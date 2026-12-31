@@ -7,6 +7,8 @@ import threading
 import time
 from pathlib import Path
 
+from .games import OTHERS
+
 DATA = Path(os.environ.get("RIFTCLIP_DATA") or Path(os.environ["LOCALAPPDATA"]) / "riftclip")
 SEGMENTS = DATA / "buffer"   # rolling recording, wiped constantly
 PENDING = DATA / "pending"   # finished clips waiting for YouTube
@@ -15,6 +17,7 @@ THUMBS = DATA / "thumbs"
 DEFAULTS = {
     "league": True,
     "tarkov": True,
+    **dict.fromkeys(OTHERS, True),
     "record_match": True,
     "triggers": {"kill": False, "double": True, "triple": True, "quadra": True,
                  "penta": True, "steal": True, "ace": True},
@@ -47,7 +50,7 @@ COLUMNS = {
     # kind "match" is the whole game: events = JSON list of [second, type, text]
     "events": "TEXT", "result": "TEXT",
     "fav": "INTEGER",
-    "game": "TEXT",  # lol or tarkov, empty in lists from before Tarkov
+    "game": "TEXT",  # a key of games.NAMES, empty in lists from before Tarkov
 }
 
 

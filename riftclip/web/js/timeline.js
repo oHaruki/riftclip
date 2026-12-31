@@ -26,21 +26,21 @@ function about([at, kind, text]) {  // who was involved
 }
 const LEAD = 8;  // seconds shown before a moment
 const early = at => Math.max(0, at - LEAD);
-function timeline(c, pick, ruler) {
-  const events = c.events.map(about), flat = !events.length, R = ruler ? 26 : 0, reach = flat ? 14 : 36, mid = R + reach, H = mid + (flat ? 10 : reach);
+function timeline(c, pick) {
+  const events = c.events.map(about), flat = !events.length, reach = flat ? 10 : 27, mid = reach, H = mid + reach + 12;
   const tip = el('div', { className: 'tip num' }), ghost = el('div', { className: 'ghost' }), lines = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), ticks = el('div');
   const spot = (x, y, ...kids) => { tip.replaceChildren(...kids); tip.classList.add('on'); tip.classList.toggle('plain', kids.length === 1); const half = tip.offsetWidth / 2, w = root.clientWidth; tip.style.left = `${Math.max(half, Math.min(w - half, x))}px`; tip.style.top = `${y}px`; };
   const quiet = () => { tip.classList.remove('on'); ghost.classList.remove('on'); };
   const items = events.map(e => {
-    const low = ['death', 'objective'].includes(e.kind), enter = () => { ghost.classList.remove('on'); spot(b.x, b.y - 22, face(e.who), el('div', {}, [e.say, e.who].filter(Boolean).join(' ')), el('span', { textContent: time(e.at) })); };
+    const low = ['death', 'objective'].includes(e.kind), enter = () => { ghost.classList.remove('on'); spot(b.x, b.y - 16, face(e.who), el('div', {}, [e.say, e.who].filter(Boolean).join(' ')), el('span', { textContent: time(e.at) })); };
     const b = chip(e, 'button', { 'data-mark': e.at, 'aria-label': `${time(e.at)} ${e.text}`, onclick: ev => { ev.stopPropagation(); pick(early(e.at)); }, onpointerdown: ev => ev.stopPropagation(), onpointermove: ev => ev.stopPropagation(), onmouseenter: enter, onfocus: enter, onmouseleave: quiet, onblur: quiet });
-    return Object.assign(b, { at: e.at, low, size: e.kind === 'assist' ? 22 : 28 });
+    return Object.assign(b, { at: e.at, low, size: e.kind === 'assist' ? 16 : 20 });
   });
   const axis = el('div', { className: 'axis' }, el('div', { className: 'fill' })), root = el('div', { className: 'tl' }, ticks, lines, axis, ghost, ...items, tip);
   root.style.height = `${H}px`; axis.style.top = `${mid}px`;
   const where = e => { const r = root.getBoundingClientRect(); return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); };
   root.onpointerdown = e => { root.setPointerCapture(e.pointerId); pick(where(e) * c.duration); };
-  root.onpointermove = e => { const at = where(e), x = at * root.clientWidth; ghost.style.left = `${x}px`; ghost.classList.add('on'); spot(x, ruler ? 2 : mid - 10, time(at * c.duration)); if (e.buttons && ruler) pick(at * c.duration); };
+  root.onpointermove = e => { const at = where(e), x = at * root.clientWidth; ghost.style.left = `${x}px`; ghost.classList.add('on'); spot(x, mid - 8, time(at * c.duration)); if (e.buttons) pick(at * c.duration); };
   root.onpointerleave = quiet;
   // symbols keep their order and slide apart; a thin line leads back to the exact second
   new ResizeObserver(() => {
@@ -51,21 +51,21 @@ function timeline(c, pick, ruler) {
       lane.forEach((i, n) => { i.want = i.at / c.duration * w; i.x = Math.max(i.size / 2, i.want, n ? lane[n - 1].x + room(lane[n - 1], i) : 0); });
       for (let n = lane.length - 1; n >= 0; n--) lane[n].x = Math.min(lane[n].x, n === lane.length - 1 ? w - lane[n].size / 2 : lane[n + 1].x - room(lane[n], lane[n + 1]));
       for (const i of lane) {
-        i.y = low ? mid + 21 : mid - 21; i.style.left = `${i.x}px`; i.style.top = `${i.y}px`;
+        i.y = low ? mid + 16 : mid - 16; i.style.left = `${i.x}px`; i.style.top = `${i.y}px`;
         const line = document.createElementNS(lines.namespaceURI, 'line');
         for (const [k, v] of Object.entries({ x1: i.want, y1: mid, x2: i.x, y2: i.y })) line.setAttribute(k, v);
         made.push(line);
       }
     }
     lines.replaceChildren(...made);
-    if (ruler) {
-      const step = [2, 5, 10, 30, 60, 120, 300, 600, 1200].find(s => c.duration / s * 74 < w) || 3600, marks = [];
-      for (let n = 0; n * step / 4 < c.duration; n++) {
-        const at = n * step / 4, x = at / c.duration * w, big = n % 4 === 0, t = el('div', { className: 'tick num' + (big ? '' : ' small'), textContent: big && w - x > 34 ? time(at) : '' });
-        t.style.left = `${x}px`; marks.push(t);
-      }
-      ticks.replaceChildren(...marks);
+    const step = [5, 10, 30, 60, 120, 300, 600, 1200].find(s => c.duration / s * 90 < w) || 3600, marks = [];
+    for (let at = step; at < c.duration; at += step) {
+      const x = at / c.duration * w;
+      if (w - x < 20) break;
+      const t = el('div', { className: 'tick num', textContent: time(at) });
+      t.style.left = `${x}px`; marks.push(t);
     }
+    ticks.replaceChildren(...marks);
   }).observe(root);
   return root;
 }

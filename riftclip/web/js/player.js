@@ -39,7 +39,7 @@ function side(g, c) {
   $('list').replaceChildren(...(tab === 'videos' ? g.clips.length ? all.map(c => card(c)) : [el('p', { className: 'hint', textContent: `No highlights from this match. Press ${state.config.hotkey} in game to save one yourself.` })]
     : m.events.length ? m.events.map(about).map(e => el('button', { className: 'ev', 'data-at': e.at, onclick: () => c.id === m.id ? seek(early(e.at)) : open(g.id, m.id, early(e.at)) },
       el('span', { className: 't num', textContent: time(e.at) }), chip(e), e.who ? face(e.who) : '', e.who ? el('span', { className: 'word' }, el('b', { textContent: e.who })) : el('span', { className: 'word wide' }, el('b', { textContent: e.text }))))
-      : [el('p', { className: 'hint', textContent: raid(m) ? `No markers in this raid. Press ${state.config.hotkey} after a fight to set one.` : 'Nothing happened in this match.' })]));
+      : [el('p', { className: 'hint', textContent: league(m) ? 'Nothing happened in this match.' : `No markers in this video. Press ${state.config.hotkey} after a fight to set one.` })]));
   lit = null; head(position);
 }
 
@@ -65,19 +65,28 @@ function buildWatch(g) {
         }) }, icon('bin')),
         el('button', { id: 'upload', className: 'primary', onclick: act(async () => { await post(`/api/clip/${video}/upload`); refresh(); }) }, icon('up'), 'Upload'),
         el('button', { id: 'copy', className: 'primary', onclick: act(() => copyLink(current())) }, icon('link'), 'Copy link')),
-      el('div', { id: 'theater' }, el('div', { id: 'player' }), el('div', { className: 'deck', id: 'deck' },
+      el('div', { id: 'theater', onpointermove: awake }, el('div', { id: 'player' }), el('div', { id: 'shield', hidden: true, onclick: toggle, ondblclick: () => fullscreen() }), el('div', { className: 'deck', id: 'deck', onfocusin: awake },
+        el('div', { id: 'seek' }),
         el('div', { className: 'controls' },
           knob('play', 'play', 'Play / pause (space)', toggle), knob('before', 'prev', 'Previous moment (P)', () => moment(-1)), knob('after', 'next', 'Next moment (N)', () => moment(1)),
           el('span', { className: 'num', id: 'now' }), el('span', { className: 'push' }),
-          el('button', { id: 'fights', title: 'Skips everything between the fights', onclick: () => { fightsOnly = !fightsOnly; settle = 0; buttons(); if (fightsOnly) { play(true); head(position); } } }, raid(c) ? icon('flag') : symbol('kill'), 'Fights only'),
+          el('button', { id: 'fights', title: 'Skips everything between the fights', onclick: () => { fightsOnly = !fightsOnly; settle = 0; buttons(); if (fightsOnly) { play(true); head(position); } } }, league(c) ? symbol('kill') : icon('flag'), 'Fights only'),
           el('select', { id: 'rate', 'aria-label': 'Speed', onchange() { rate = Number(this.value); tell('setPlaybackRate', rate); } }, ...[0.25, 0.5, 1, 1.5, 2].map(r => new Option(`${r}x`, r))),
           knob('mute', 'sound', 'Sound on / off (M)', () => { muted = !muted; sound(); }),
           el('input', { type: 'range', id: 'volume', min: 0, max: 100, 'aria-label': 'Volume', oninput() { volume = Number(this.value); muted = !volume; sound(); } }),
-          knob('full', 'full', 'Full screen (F)', () => fullscreen())),
-        el('div', { id: 'seek' })))),
+          knob('full', 'full', 'Full screen (F)', () => fullscreen()))))),
     el('aside', {}, el('div', { className: 'who' }, art(c), el('h2', { textContent: titled(c) }),
-      score(c.kda, g.match?.result ? el('span', { className: g.match.result, textContent: outcome(g.match.result) }) : '', el('span', { className: 'dim', textContent: raid(c) ? gameName(c) : c.mode }))),
+      score(c.kda, g.match?.result ? el('span', { className: g.match.result, textContent: outcome(g.match.result) }) : '', el('span', { className: 'dim', textContent: league(c) ? c.mode : c.mode && gameName(c) }))),
       el('div', { className: 'tabs', id: 'tabs' }), el('div', { id: 'list' }), el('div', { id: 'state' })));
+}
+// the controls lie on the video and fade out while it plays
+let idle = 0;
+function awake() {
+  clearTimeout(idle); $('theater')?.classList.remove('idle');
+  idle = setTimeout(() => {
+    if (!$('theater')) return;
+    if (!playing || $('deck').matches(':hover, :has(:focus-visible)')) awake(); else $('theater').classList.add('idle');
+  }, 2500);
 }
 // YouTube picks the resolution by the size of its player (480p in a normal window), so it is always laid out 2560 wide and shrunk to fit
 function fit() {
@@ -89,7 +98,7 @@ const fitting = new ResizeObserver(fit);
 function load(c, keepPlayer) {
   const p = $('player');
   if (!keepPlayer || !p.firstElementChild) {
-    fresh = true; settle = 0;
+    fresh = true; settle = 0; $('shield').hidden = true;
     // YouTube's own bar is off, ours below controls the video
     const options = { autoplay: Number(playing), controls: 0, disablekb: 1, fs: 0, rel: 0, iv_load_policy: 3, playsinline: 1, enablejsapi: 1, start: Math.floor(position), origin: location.origin };
     if (c.state === 'online') { p.replaceChildren(el('iframe', { src: `https://www.youtube.com/embed/${c.youtube_id}?${new URLSearchParams(options)}`, allow: 'autoplay; encrypted-media; picture-in-picture', referrerPolicy: 'strict-origin-when-cross-origin', title: c.title, onload() { this.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1 }), 'https://www.youtube.com'); } })); fitting.disconnect(); fitting.observe(p); fit(); }
@@ -102,8 +111,8 @@ function load(c, keepPlayer) {
   $('title').value = c.title; $('privacy').value = c.privacy; $('save').hidden = true;
   $('title').disabled = $('privacy').disabled = c.state === 'missing';
   $('deck').hidden = c.state === 'missing'; $('before').hidden = $('after').hidden = $('fights').hidden = !c.events.length; $('rate').value = rate;
-  const bar = timeline(c, seek, true); bar.append(el('div', { className: 'pin' })); $('seek').replaceChildren(bar);
-  buttons(); head(position);
+  const bar = timeline(c, seek); bar.append(el('div', { className: 'pin' })); $('seek').replaceChildren(bar);
+  buttons(); head(position); awake();
 }
 let lit = null;
 function head(t) {
@@ -134,6 +143,7 @@ function tell(func, ...args) {
 }
 function buttons() {
   if (!$('play')) return;
+  if (!playing) awake();
   $('play').replaceChildren(icon(playing ? 'pause' : 'play')); $('mute').replaceChildren(icon(muted ? 'mute' : 'sound'));
   $('volume').value = muted ? 0 : volume; $('full').replaceChildren(icon($('theater').classList.contains('full') ? 'small' : 'full')); $('fights').setAttribute('aria-pressed', String(fightsOnly));
 }
@@ -158,7 +168,7 @@ addEventListener('keydown', e => {
   if (e.shiftKey && 'NP'.includes(e.key)) { e.preventDefault(); return step(e.key === 'N' ? 1 : -1); }
   const run = { ' ': toggle, k: toggle, ArrowLeft: () => seek(early(position + LEAD - 5)), ArrowRight: () => seek(Math.min(current().duration - 1, position + 5)), n: () => moment(1), p: () => moment(-1), m: () => $('mute').click(), f: () => fullscreen(), Escape: () => $('theater').classList.contains('full') && fullscreen(false) }[e.key.length === 1 ? e.key.toLowerCase() : e.key];
   if (!run || (e.key.startsWith('Arrow') && e.target.type === 'range')) return;
-  e.preventDefault(); run();
+  e.preventDefault(); awake(); run();
 });
 addEventListener('keydown', e => {
   if ((e.ctrlKey && e.key === 'f') || (e.key === '/' && !e.target.matches('input, select'))) { e.preventDefault(); $('q').focus(); $('q').select(); }
@@ -172,6 +182,7 @@ addEventListener('message', e => {
   let info; try { info = JSON.parse(e.data).info; } catch { return; }
   if (!info || typeof info !== 'object') return;
   if (fresh) { fresh = false; sound(); }
+  if (info.playerState === 1) $('shield').hidden = false;  // the video swallows the mouse; before it plays YouTube may have something to click
   if (info.playerState === 1) tell('unloadModule', 'captions');  // YouTube switches its automatic subtitles on otherwise
   if (typeof info.playerState === 'number') { const on = [1, 3].includes(info.playerState); if (on !== playing && Date.now() > settle) { playing = on; buttons(); } }
   if (typeof info.currentTime === 'number') head(info.currentTime);

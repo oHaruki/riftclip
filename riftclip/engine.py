@@ -1,4 +1,4 @@
-"""Waits for a League match or a Tarkov raid, records it, cuts highlights."""
+"""Waits for a match, a raid or another game, records it, cuts highlights."""
 import ctypes
 import json
 import os
@@ -15,7 +15,7 @@ import win32con
 import win32gui
 
 from . import capture
-from .games import league, tarkov
+from .games import league, session, tarkov
 from .store import DATA, PENDING, SEGMENTS, THUMBS
 
 urllib3.disable_warnings()  # Riot's local endpoint uses a self-signed certificate
@@ -80,6 +80,9 @@ class Engine:
             elif self.raids.read() and cfg["tarkov"]:
                 high = tarkov.Raid(cfg, self.raids)
                 self._match(hwnd, high, high.poll)
+            if other := session.find_game(cfg):
+                high = session.Session(cfg, *other)
+                self._match(other[1], high, high.poll)
 
     def _league(self, high):
         data = self._fetch()

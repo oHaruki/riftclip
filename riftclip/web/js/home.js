@@ -12,8 +12,8 @@ function home() {
 }
 function liveCard(g) {
   return el('article', { className: 'card' },
-    el('div', { className: 'pic' }, art(g), el('span', { className: 'tag live' }, el('span', { className: 'dot' }), 'Recording'), raid(g) ? '' : score(g.kda || '0/0/0'), el('span', { className: 'len num', id: 'liveTime' })),
-    el('div', { className: 'body' }, el('h3', {}, face(g.champion_key || g.champion), el('span', { textContent: (raid(g) ? g.mode : g.champion) || 'Match running' })),
+    el('div', { className: 'pic' }, art(g), el('span', { className: 'tag live' }, el('span', { className: 'dot' }), 'Recording'), league(g) ? score(g.kda || '0/0/0') : '', el('span', { className: 'len num', id: 'liveTime' })),
+    el('div', { className: 'body' }, el('h3', {}, face(g.champion_key || g.champion), el('span', { textContent: g.game ? titled(g) : 'Match running' })),
       el('div', { className: 'meta', style: 'padding-bottom:8px' }, el('span', {}, el('span', { className: 'key', textContent: state.config.hotkey }), `saves the last ${state.config.hotkey_seconds} seconds`))));
 }
 function cover(name, ms) {

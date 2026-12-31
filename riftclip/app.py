@@ -12,6 +12,7 @@ os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")  # numpy reserves 30 MB per t
 
 from . import __version__, desktop, updates  # noqa: E402
 from .engine import Engine  # noqa: E402
+from .games import NAMES  # noqa: E402
 from .server import PORT, URL, Handler, Server, Server6  # noqa: E402
 from .store import DATA, PENDING, THUMBS, Store  # noqa: E402
 from .youtube import YouTube  # noqa: E402
@@ -50,6 +51,7 @@ class App:
         token = yt.token
         state = {
             "version": str(version),
+            "games": NAMES,
             "progress": {c["id"]: c["progress"] for c in self.store.clips("uploading")},
             "game": {"active": self.engine.in_game, "error": self.engine.error, "busy": self.engine.busy,
                      "started": self.engine.started, **self.engine.info},

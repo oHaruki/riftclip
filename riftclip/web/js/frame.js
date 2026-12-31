@@ -26,7 +26,7 @@ function sidebar() {
   const list = more => () => go('library', { filter: more });
   put('links', all.map(c => [c.kind === 'match', c.fav]), link('home', icon('home'), 'Home', null, () => go('home')), ...Object.entries(VIEWS).map(([type, [name, glyph]]) => link(type, icon(glyph), name, all.filter(c => typed(c, type)).length, list({ type }))));
   put('bottom', 1, link('settings', icon('gear'), 'Settings', null, () => go('settings')));
-  const games = by(c => raid(c) ? 'tarkov' : 'lol'), champs = by(c => c.champion);
+  const games = by(gameOf), champs = by(c => c.champion);
   put('groups', [games.map(([k, l]) => [k, l.length, l[0].id]), champs.map(([k, l]) => [k, l.length]), ddragon],
     ...games.length ? [el('h3', { textContent: 'Games' }), ...games.map(([k, l]) => link(`of:${k}`, el('img', { alt: '', src: `/thumb/${l[0].id}` }), gameName(l[0]), l.length, list({ of: k })))] : [],
     ...champs.length ? [el('h3', { textContent: 'Champions' }), ...champs.map(([k, l]) => link(`who:${k}`, face(l[0].champion_key || k) || icon('game'), k, l.length, list({ who: k })))] : []);
@@ -85,6 +85,6 @@ function search() {
 }
 $('q').oninput = () => { if (page !== 'watch') search(); };  // typing must not stop a running video, Enter does
 $('q').onkeydown = e => { if (e.key === 'Enter') search(); if (e.key === 'Escape') { e.target.value = ''; if (page === 'library') search(); e.target.blur(); } };
-$('hot').onclick = () => go('settings');
+$('hot').onclick = () => { part = 'clips'; go('settings'); };
 $('long').onclick = act(async () => { await post('/api/config', { record_match: !state.config.record_match }); await refresh(); toast(state.config.record_match ? 'Full matches are recorded from the next match on' : 'Only highlights are recorded from the next match on'); if (page === 'settings') show(here()); });
 $('dismiss').onclick = act(async () => { await post('/api/dismiss'); refresh(); });

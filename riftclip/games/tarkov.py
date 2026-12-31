@@ -7,6 +7,8 @@ from pathlib import Path
 
 import win32gui
 
+from .session import Session
+
 MAPS = {"city": "Streets of Tarkov", "customs": "Customs", "factory_day": "Factory", "factory_night": "Factory (night)",
         "icebreaker": "Icebreaker", "laboratory": "The Lab", "laboratory_dark": "The Lab (dark)", "labyrinth": "The Labyrinth",
         "lighthouse": "Lighthouse", "rezerv_base": "Reserve", "sandbox": "Ground Zero", "sandbox_high": "Ground Zero",
@@ -15,7 +17,6 @@ MAP = re.compile(r"scene preset path:maps/(\w+?)(?:_preset)?\.bundle")
 BEGIN = "|GameStarted"
 # whichever comes first; the profile is loaded again after every raid
 END = ("GC mode switched to Enabled", "PrepareSelectedProfileLocally", "CompleteSelectedProfile", "scene preset path")
-LEAD = 8  # the page starts this many seconds before a moment
 
 
 def find_game():
@@ -95,33 +96,17 @@ class Log:
             self.raid = True
 
 
-class Raid:
-    """One raid, with the same face to the recorder as league.Highlighter."""
-    game, patience, label = "tarkov", 1, "Full raid"
+class Raid(Session):
+    """One raid."""
+    label = "Full raid"
 
     def __init__(self, config, log):
-        self.config, self.log = config, log
-        self.info = {"champion": "", "champion_key": "", "mode": log.map, "kda": ""}
-        self.timeline, self.result = [], ""
+        super().__init__(config, "tarkov")
+        self.log = log
+        self.info["mode"] = log.map
 
     def poll(self):
         return [] if self.log.read() and find_game() else None  # after a crash the log just stops
 
-    def pressed(self, at):
-        """The key comes after the fight, the marker belongs where the clip begins."""
-        self.timeline.append([at - self.config["hotkey_seconds"] + LEAD, "mark", "Marker"])
-
-    def due(self, now, force=False):
-        return None
-
     def until(self):
-        """Nothing after this moment belongs to the raid."""
         return self.log.ended if not self.log.raid and self.log.ended else float("inf")
-
-    def title(self, seconds):
-        s = round(seconds)
-        length = f"{s // 3600}:{s // 60 % 60:02d}:{s % 60:02d}" if s >= 3600 else f"{s // 60}:{s % 60:02d}"
-        return f"{self.info['mode'] or 'Raid'}, {length}"
-
-    def clip_title(self, clip):
-        return f"{clip['label']} on {self.info['mode']}" if self.info["mode"] else clip["label"]

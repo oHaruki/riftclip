@@ -29,8 +29,16 @@ No subscription, no watermark, no riftclip account, no ads.
 |---|---|---|---|---|
 | League of Legends | Full matches | Yes | Multikills, aces, objective steals | Kills, deaths, assists, objectives |
 | Escape from Tarkov | Full raids | Yes | No | Markers set with the clip key |
+| Counter-Strike 2 | Full sessions | Yes | No | Markers set with the clip key |
+| Valorant | Full sessions | Yes | No | Markers set with the clip key |
+| Fortnite | Full sessions | Yes | No | Markers set with the clip key |
+| Apex Legends | Full sessions | Yes | No | Markers set with the clip key |
+| Overwatch | Full sessions | Yes | No | Markers set with the clip key |
+| Rocket League | Full sessions | Yes | No | Markers set with the clip key |
+| Rainbow Six Siege | Full sessions | Yes | No | Markers set with the clip key |
+| Marvel Rivals | Full sessions | Yes | No | Markers set with the clip key |
 
-Recording starts by itself in these games. Other games are not detected yet.
+Recording starts by itself in these games. A session goes from opening to closing the game, menus included, and is split every 2 hours. Each game can be switched off in the settings. Other games are not detected yet.
 
 ---
 
@@ -110,8 +118,9 @@ The warning "Google hasn't verified this app" is normal for your own project. Vi
 1. While a match runs, ffmpeg records the game area. 30 minutes take about 2.7 GB at 12 Mbit/s, briefly twice that while the file is put together.
 2. In League, Riot's local Live Client API reports kills, deaths and objectives. They become the highlights and the timeline.
 3. Tarkov has no such interface, so riftclip reads the log files the game writes. They show the map and when a raid starts and ends, but no kills.
-4. After the match everything is uploaded, highlights first.
-5. The local file is deleted only once YouTube has finished processing the video. A thumbnail, the stats and, for highlights, a silent 10 second preview stay on the PC.
+4. The other games are found by the name of their program and recorded as long as their window is open.
+5. After the match everything is uploaded, highlights first.
+6. The local file is deleted only once YouTube has finished processing the video. A thumbnail, the stats and, for highlights, a silent 10 second preview stay on the PC.
 
 riftclip films the monitor. It never touches a game or its memory.
 
@@ -133,7 +142,7 @@ riftclip/
 ├── youtube.py      login, upload, sync
 ├── store.py        settings and video list
 ├── updates.py      looks for new releases
-├── games/          one module per supported game
+├── games/          the supported games
 └── web/            the interface: plain HTML, CSS and JavaScript
 packaging/          build script and PyInstaller recipe
 tests/              unit tests and a simulated match
@@ -168,7 +177,7 @@ If riftclip saves your disk, consider supporting development:
 
 - Champion artwork and symbols come from Riot's [Data Dragon](https://developer.riotgames.com/docs/lol#data-dragon) and [CommunityDragon](https://www.communitydragon.org/). They are loaded when needed and are not part of this repository.
 
-riftclip isn't endorsed by Riot Games or Battlestate Games and doesn't reflect the views or opinions of either. League of Legends and Riot Games are trademarks or registered trademarks of Riot Games, Inc. Escape from Tarkov is a trademark of Battlestate Games.
+riftclip isn't endorsed by Riot Games, Battlestate Games or the makers of any other supported game and doesn't reflect their views or opinions. League of Legends and Riot Games are trademarks or registered trademarks of Riot Games, Inc. Escape from Tarkov is a trademark of Battlestate Games. All other names belong to their owners.
 
 ## License
 

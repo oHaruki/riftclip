@@ -33,6 +33,7 @@ class Raids(unittest.TestCase):
         with open(self.file, "a") as f:
             f.write("ched to Enabled\n")
         self.assertFalse(self.log.read())
+        self.assertEqual(raid.clip_title({"label": "Clip"}), "Clip on Interchange")
         self.assertLess(raid.until(), float("inf"))
 
     def test_crash_in_a_raid_is_not_a_new_raid(self):

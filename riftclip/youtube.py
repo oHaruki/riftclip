@@ -12,6 +12,7 @@ from urllib.parse import urlencode
 import requests
 import win32crypt
 
+from .games import NAMES
 from .store import DATA, PENDING
 
 SCOPE = "https://www.googleapis.com/auth/youtube"
@@ -148,10 +149,10 @@ class YouTube:
 
     def describe(self, clip):
         when = datetime.fromtimestamp(clip["created"]).strftime("%d %b %Y, %H:%M")
-        game = "Escape from Tarkov" if clip.get("game") == "tarkov" else "League of Legends"
+        game = NAMES.get(clip.get("game") or "lol", "")
         facts = [clip["champion"], clip["mode"], clip["kda"] and f"KDA {clip['kda']}", when]
         return {"title": clip["title"].replace("<", "").replace(">", "")[:100] or "Clip",
-                "description": f"{game}\n" + "\n".join(f for f in facts if f) + self.chapters(clip),
+                "description": "\n".join(f for f in [game, *facts] if f) + self.chapters(clip),
                 "tags": [t for t in (game, clip["champion"], clip["mode"] if clip.get("game") == "tarkov" else "", clip["label"]) if t],
                 "categoryId": "20"}
 

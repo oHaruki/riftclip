@@ -21,7 +21,7 @@ const sizing = new ResizeObserver(([e]) => measure(e.target));
 let more = null;
 function library() {
   const base = state.clips.filter(c => typed(c, filter.type)), count = (list, name) => { const m = new Map(); for (const c of list) m.set(name(c), (m.get(name(c)) || 0) + 1); return m; };
-  const has = filter.of ? base.filter(c => raid(c) === (filter.of === 'tarkov')) : base;
+  const has = filter.of ? base.filter(c => gameOf(c) === filter.of) : base;
   const pick = (name, any, options, label = k => k) => {
     if (!options.has(filter[name])) filter[name] = '';
     if (options.size < 2 && !filter[name]) return '';
@@ -29,7 +29,7 @@ function library() {
     s.value = filter[name]; return s;
   };
   const byCount = m => new Map([...m].sort((a, b) => b[1] - a[1]));
-  const selects = [pick('of', 'All games', count(base, c => raid(c) ? 'tarkov' : 'lol'), k => k === 'tarkov' ? 'Escape from Tarkov' : 'League of Legends'), pick('who', filter.of === 'tarkov' ? 'All maps' : filter.of === 'lol' || !base.some(raid) ? 'All champions' : 'All champions and maps', byCount(count(has, titled))),
+  const selects = [pick('of', 'All games', count(base, gameOf), k => gameName({ game: k })), pick('who', filter.of === 'tarkov' ? 'All maps' : filter.of === 'lol' || !base.some(c => c.game === 'tarkov') ? 'All champions' : 'All champions and maps', byCount(count(has.filter(c => league(c) || c.mode), titled))),
     filter.type === 'match' ? '' : pick('kind', 'All kinds', byCount(count(has, c => c.kind)), k => k === 'match' ? 'Full match' : KINDS[k] || k),
     pick('month', 'Any time', count(has, month), k => { const [y, m] = k.split('-'); return new Date(y, m).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }); })];
   const terms = filter.q.toLowerCase().split(/\s+/).filter(Boolean);

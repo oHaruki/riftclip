@@ -11,10 +11,10 @@ function frame(running) {
   put('yt', [y.channel, y.client, line], y.channel ? el('div', { className: 'channel' }, icon(busy ? 'up' : 'cloud'), el('span', { textContent: y.channel.title }), el('span', { className: 'dim', textContent: line }))
     : connectButton());
   sidebar();
-  const { version, update } = state.app;
-  put('update', update, update ? el('button', { className: 'go', title: `riftclip ${update} is available, you have ${version}`, onclick: act(async () => { await post('/api/update'); toast('The download page opens in your browser'); }) }, icon('down2'), el('span', { className: 'name' }, `Update to ${update}`, el('small', { textContent: `You have ${version}` }))) : '');
-  const note = y.error || g.error || (!y.client && page !== 'guide' ? 'YouTube is not set up yet. Until then your videos stay on this PC.' : '');
-  $('note').hidden = !note; $('noteText').textContent = note; $('dismiss').hidden = !y.error && !g.error; $('how').hidden = !!(y.error || g.error);
+  const { version, update, updating, error } = state.app;
+  put('update', [update, updating], update ? el('button', { className: 'go', disabled: !!updating, title: `riftclip ${update} is available, you have ${version}`, onclick: act(async () => { const { page } = await post('/api/update'); toast(page ? 'The download page opens in your browser' : 'riftclip restarts by itself when it is done'); refresh(); }) }, icon('down2'), el('span', { className: 'name num' }, updating || `Update to ${update}`, el('small', { textContent: updating ? `Version ${update}` : `You have ${version}` }))) : '');
+  const failed = y.error || g.error || error, note = failed || (!y.client && page !== 'guide' ? 'YouTube is not set up yet. Until then your videos stay on this PC.' : '');
+  $('note').hidden = !note; $('noteText').textContent = note; $('dismiss').hidden = !failed; $('how').hidden = !!failed;
   $('prev').disabled = !past.length; $('fwd').disabled = !future.length;
 }
 function sidebar() {

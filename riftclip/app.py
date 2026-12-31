@@ -49,8 +49,11 @@ class App:
         self.store = Store()
         self.engine = Engine(self.store)
         self.youtube = YouTube(self.store, self.engine, PORT)
-        self.updates = updates.Updates(self.store)
+        self.updates = updates.Updates(self.store, self.engine, self.quit)
         self.server = None
+
+    def quit(self):
+        threading.Thread(target=self.server.shutdown, daemon=True).start()
 
     def state(self, since=""):
         """The clip list is only sent when it changed after version `since`; the window asks every 1.5 s."""
@@ -66,7 +69,8 @@ class App:
             "youtube": {"channel": (token or {}).get("channel"), "client": bool(yt.client()), "error": yt.error,
                         "secret_path": str(yt.secret_path)},
             "pending_bytes": self.store.pending_bytes(),
-            "app": {"version": __version__, "update": self.updates.newer()},
+            "app": {"version": __version__, "update": self.updates.newer(), "updating": self.updates.status,
+                    "error": self.updates.error},
             "config": {**self.store.config, "autostart": autostart()},
         }
         if since != state["version"]:
@@ -91,11 +95,13 @@ class App:
         elif path == "/api/disconnect":
             yt.logout()
         elif path == "/api/update":
-            webbrowser.open(updates.PAGE)
+            if not self.updates.install():
+                webbrowser.open(updates.PAGE)
+                return {"page": True}
         elif path == "/api/dismiss":
-            self.engine.error = yt.error = ""
+            self.engine.error = yt.error = self.updates.error = ""
         elif path == "/api/quit":
-            threading.Thread(target=self.server.shutdown, daemon=True).start()
+            self.quit()
         elif m := re.fullmatch(r"/api/clip/([0-9a-f]{12})/(edit|delete|upload|open|fav)", path):
             clip = store.get(m[1])
             if not clip:
@@ -138,6 +144,8 @@ class App:
 
 def main():
     ctypes.windll.shcore.SetProcessDpiAwareness(2)  # real pixels for window positions
+    if sys.argv[1:2] == ["--install"]:
+        return updates.finish(*sys.argv[2:4])
     if "--window" in sys.argv:
         return desktop.run_window(URL)
     background = "--background" in sys.argv

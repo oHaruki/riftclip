@@ -74,7 +74,7 @@ Windows may warn about an unknown publisher because the exe is not signed. Click
 
 Closing or minimising the window keeps the recorder running in the tray. Right-click the tray icon to quit. "Start with Windows" is in the settings.
 
-A button in the sidebar tells you when there is a new version. To update, quit riftclip and replace the folder with the new one. Settings and videos are stored elsewhere and stay.
+A button in the sidebar tells you when there is a new version. Click it and riftclip downloads it, replaces itself and starts again, after the match if one is running. Settings and videos stay.
 
 ### Setting up YouTube
 
@@ -139,7 +139,7 @@ riftclip/
 ├── capture.py      picture, sound, cutting
 ├── youtube.py      login, upload, sync
 ├── store.py        settings and video list
-├── updates.py      looks for new releases
+├── updates.py      finds and installs new releases
 ├── games/          the supported games
 └── web/            the interface: plain HTML, CSS and JavaScript
 packaging/          build script and PyInstaller recipe

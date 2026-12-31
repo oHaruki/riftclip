@@ -78,13 +78,11 @@ A button in the sidebar tells you when there is a new version. To update, quit r
 
 ### Setting up YouTube
 
-riftclip uploads through your own Google Cloud project:
+riftclip uploads through your own free Google project, so you need one file from Google. You do this once.
 
-1. Create a project in the [Google Cloud Console](https://console.cloud.google.com/) and enable the **YouTube Data API v3**.
-2. Under **Google Auth Platform > Audience**, set the status to **In production**. Google requires a complete branding page for that. In "Testing" only listed test users can log in, and the login expires every 7 days.
-3. Create an OAuth client of the type **Desktop app** and save its JSON file as `%LOCALAPPDATA%\riftclip\client_secret.json`.
+**[Step by step guide](docs/youtube.md)**
 
-The warning "Google hasn't verified this app" is normal for your own project. Videos over 15 minutes need a channel verified at [youtube.com/verify](https://www.youtube.com/verify). YouTube limits uploads per project and day; anything beyond that waits on the PC and uploads later.
+YouTube limits uploads per project and day; anything beyond that waits on the PC and uploads later.
 
 ---
 

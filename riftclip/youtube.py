@@ -51,11 +51,15 @@ class YouTube:
     # -- login
 
     def client(self):
-        try:
-            data = json.loads(self.secret_path.read_text("utf-8"))
-            return data.get("installed") or data.get("web")
-        except (OSError, ValueError):
-            return None
+        # Google's download has a longer name, client_secret_<id>.json
+        for path in (self.secret_path, *sorted(DATA.glob("client_secret*.json"))):
+            try:
+                data = json.loads(path.read_text("utf-8"))
+                if client := data.get("installed") or data.get("web"):
+                    return client
+            except (OSError, ValueError):
+                pass
+        return None
 
     def _load(self):
         """The token is encrypted for this Windows user."""

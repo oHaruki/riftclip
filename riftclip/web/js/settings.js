@@ -37,5 +37,6 @@ function settings() {
       state.youtube.channel ? el('div', { className: 'line' }, 'Change channel', el('button', { type: 'button', textContent: 'Disconnect', onclick: act(async () => { await post('/api/disconnect'); await refresh(); show(here()); }) })) : null),
     part('App', 'You can close the window, recording continues.',
       flip('autostart', 'Start with Windows'),
+      flip('check_updates', 'Tell me about new versions', `Asks GitHub every few hours. You have riftclip ${state.app.version}`),
       el('div', { className: 'line' }, 'Stop recording and uploads completely', el('button', { type: 'button', className: 'danger', textContent: 'Quit riftclip', onclick: act(() => post('/api/quit')) }))));
 }

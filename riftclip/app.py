@@ -10,7 +10,7 @@ import winreg
 
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")  # numpy reserves 30 MB per thread otherwise
 
-from . import desktop  # noqa: E402
+from . import __version__, desktop, updates  # noqa: E402
 from .engine import Engine  # noqa: E402
 from .server import PORT, URL, Handler, Server, Server6  # noqa: E402
 from .store import DATA, PENDING, THUMBS, Store  # noqa: E402
@@ -40,6 +40,7 @@ class App:
         self.store = Store()
         self.engine = Engine(self.store)
         self.youtube = YouTube(self.store, self.engine, PORT)
+        self.updates = updates.Updates(self.store)
         self.server = None
 
     def state(self, since=""):
@@ -55,6 +56,7 @@ class App:
             "youtube": {"channel": (token or {}).get("channel"), "client": bool(yt.client()), "error": yt.error,
                         "secret_path": str(yt.secret_path)},
             "pending_bytes": self.store.pending_bytes(),
+            "app": {"version": __version__, "update": self.updates.newer()},
             "config": {**self.store.config, "autostart": autostart()},
         }
         if since != state["version"]:
@@ -72,6 +74,8 @@ class App:
             webbrowser.open(yt.login_url())  # Google blocks logins inside app windows
         elif path == "/api/disconnect":
             yt.logout()
+        elif path == "/api/update":
+            webbrowser.open(updates.PAGE)
         elif path == "/api/dismiss":
             self.engine.error = yt.error = ""
         elif path == "/api/quit":
@@ -141,6 +145,7 @@ def main():
     app.sweep()
     app.engine.start()
     app.youtube.start()
+    app.updates.start()
     if not background:
         desktop.show_window()
     tray = desktop.Tray(lambda: threading.Thread(target=server.shutdown, daemon=True).start(), app.engine)
@@ -152,4 +157,5 @@ def main():
         desktop.close_window()
         app.engine.stop()
         app.youtube.stop()
+        app.updates.stop()
         tray.stop()

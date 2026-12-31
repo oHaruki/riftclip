@@ -29,6 +29,7 @@ DEFAULTS = {
     "upload_during_game": False,
     "privacy": "unlisted",
     "max_pending_gb": 30,
+    "check_updates": True,
 }
 LIMITS = {"seconds_before": (3, 40), "seconds_after": (1, 20), "hotkey_seconds": (10, 90),
           "bitrate_mbps": (4, 60), "max_pending_gb": (1, 200)}

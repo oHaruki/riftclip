@@ -52,5 +52,5 @@ function hint() {
 }
 function start() {
   return el('div', { className: 'start' }, icon('game'), el('h1', { textContent: 'Start a match' }), el('p', { className: 'hint' }, 'riftclip records by itself and uploads everything to your YouTube channel afterwards. Press ', el('span', { className: 'key', textContent: state.config.hotkey }), ` to save the last ${state.config.hotkey_seconds} seconds.`),
-    state.youtube.channel ? '' : el('button', { className: 'primary', textContent: 'Connect YouTube', disabled: !state.youtube.client, onclick: connect }));
+    state.youtube.channel ? '' : connectButton());
 }

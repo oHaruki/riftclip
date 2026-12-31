@@ -17,6 +17,14 @@ from .server import PORT, URL, Handler, Server, Server6  # noqa: E402
 from .store import DATA, PENDING, THUMBS, Store  # noqa: E402
 from .youtube import YouTube  # noqa: E402
 
+# pages the guide may open, see web/js/guide.js
+GUIDE = {"project": "https://console.cloud.google.com/projectcreate",
+         "api": "https://console.cloud.google.com/apis/library/youtube.googleapis.com",
+         "form": "https://console.cloud.google.com/auth/overview",
+         "links": "https://console.cloud.google.com/auth/branding",
+         "publish": "https://console.cloud.google.com/auth/audience",
+         "file": "https://console.cloud.google.com/auth/clients/create",
+         "verify": "https://www.youtube.com/verify"}
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 
 
@@ -74,6 +82,12 @@ class App:
             store.set_config(body)
         elif path == "/api/connect":
             webbrowser.open(yt.login_url())  # Google blocks logins inside app windows
+        elif path == "/api/guide":
+            if body.get("page") not in GUIDE:
+                raise ValueError("Unknown page")
+            webbrowser.open(GUIDE[body["page"]])
+        elif path == "/api/client":
+            yt.save_client(body.get("text"))
         elif path == "/api/disconnect":
             yt.logout()
         elif path == "/api/update":

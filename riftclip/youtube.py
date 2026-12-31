@@ -61,6 +61,23 @@ class YouTube:
                 pass
         return None
 
+    def save_client(self, text):
+        """The file from Google, picked in the guide."""
+        try:
+            data = json.loads(text)
+            client = data.get("installed")
+            good = client and all(isinstance(client.get(k), str) and client[k] for k in ("client_id", "client_secret"))
+        except (TypeError, ValueError, AttributeError):
+            data, good = {}, False
+        if not good:
+            raise ValueError("This file is not for a Desktop app. Do step 6 again and pick Desktop app" if "web" in data
+                             else "That is the wrong file. Its name starts with client_secret")
+        if self.token:
+            raise ValueError("Disconnect YouTube in the settings first")
+        if self.secret_path.exists():
+            self.secret_path.replace(self.secret_path.with_suffix(".json.bak"))
+        self.secret_path.write_text(json.dumps(data), "utf-8")
+
     def _load(self):
         """The token is encrypted for this Windows user."""
         try:

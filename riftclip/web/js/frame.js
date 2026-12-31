@@ -9,12 +9,12 @@ function frame(running) {
   put('hot', [c.hotkey, c.hotkey_seconds], el('span', { className: 'key', textContent: c.hotkey }), `Clip ${c.hotkey_seconds} s`);
   put('long', c.record_match, el('span', { className: 'key' + (c.record_match ? ' on' : ''), textContent: c.record_match ? 'On' : 'Off' }), 'Full match');
   put('yt', [y.channel, y.client, line], y.channel ? el('div', { className: 'channel' }, icon(busy ? 'up' : 'cloud'), el('span', { textContent: y.channel.title }), el('span', { className: 'dim', textContent: line }))
-    : el('button', { className: 'primary', textContent: 'Connect YouTube', disabled: !y.client, onclick: connect }));
+    : connectButton());
   sidebar();
   const { version, update } = state.app;
   put('update', update, update ? el('button', { className: 'go', title: `riftclip ${update} is available, you have ${version}`, onclick: act(async () => { await post('/api/update'); toast('The download page opens in your browser'); }) }, icon('down2'), el('span', { className: 'name' }, `Update to ${update}`, el('small', { textContent: `You have ${version}` }))) : '');
-  const note = y.error || g.error || (!y.client ? `The Google client file is missing: ${y.secret_path}` : '');
-  $('note').hidden = !note; $('noteText').textContent = note; $('dismiss').hidden = !y.error && !g.error;
+  const note = y.error || g.error || (!y.client && page !== 'guide' ? 'YouTube is not set up yet. Until then your videos stay on this PC.' : '');
+  $('note').hidden = !note; $('noteText').textContent = note; $('dismiss').hidden = !y.error && !g.error; $('how').hidden = !!(y.error || g.error);
   $('prev').disabled = !past.length; $('fwd').disabled = !future.length;
 }
 function sidebar() {
@@ -38,7 +38,7 @@ function draw(force) {
   frame(running);
   // things that move all the time get updated in place, the rest is only rebuilt when it changed
   queueMicrotask(() => { if ($('liveTime')) $('liveTime').textContent = running; });
-  const key = JSON.stringify([page, game, state.version, ddragon, y.channel, g.active, g.champion, g.mode, g.active && g.kda, state.config.hotkey]);
+  const key = JSON.stringify([page, game, state.version, ddragon, y.channel, y.client, g.active, g.champion, g.mode, g.active && g.kda, state.config.hotkey]);
   if (!force && key === drawn) {
     for (const c of clips) {
       if (c.state !== 'uploading') continue;
@@ -53,6 +53,7 @@ function draw(force) {
   $('page').classList.toggle('watch', page === 'watch'); document.querySelector('main').classList.toggle('fixed', page === 'watch');
   picked();
   if (page === 'settings') { if ($('form')?.dataset.channel !== (y.channel?.id || '')) $('page').replaceChildren(settings()); return; }
+  if (page === 'guide') { if ($('guide')?.dataset.key !== guideKey()) $('page').replaceChildren(guide()); return; }
   ({ watch, home, library })[page]();
 }
 function uploadLine() {
@@ -87,4 +88,5 @@ $('q').oninput = () => { if (page !== 'watch') search(); };  // typing must not 
 $('q').onkeydown = e => { if (e.key === 'Enter') search(); if (e.key === 'Escape') { e.target.value = ''; if (page === 'library') search(); e.target.blur(); } };
 $('hot').onclick = () => { part = 'clips'; go('settings'); };
 $('long').onclick = act(async () => { await post('/api/config', { record_match: !state.config.record_match }); await refresh(); toast(state.config.record_match ? 'Full matches are recorded from the next match on' : 'Only highlights are recorded from the next match on'); if (page === 'settings') show(here()); });
+$('how').onclick = () => go('guide');
 $('dismiss').onclick = act(async () => { await post('/api/dismiss'); refresh(); });

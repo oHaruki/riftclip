@@ -35,7 +35,8 @@ function settings() {
         slide('seconds_before', 'Time before', 3, 40, 's'), slide('seconds_after', 'Time after', 1, 20, 's'))],
     youtube: () => ['Videos are deleted from this PC once YouTube has them.',
       box(channel ? button(channel.title, 'Disconnect', '', async () => { await post('/api/disconnect'); await refresh(); show(here()); }, 'Connected channel')
-        : line('No channel connected', el('button', { type: 'button', className: 'primary', textContent: 'Connect YouTube', disabled: !state.youtube.client, onclick: connect }), '', 'div')),
+        : line('No channel connected', connectButton(), '', 'div'),
+        channel ? '' : button('Guide with pictures', 'Open', '', () => go('guide'), 'Shows every step')),
       title('Uploads'),
       box(flip('auto_upload', 'Upload automatically'), flip('upload_during_game', 'Upload while playing', 'May raise your ping'),
         choice('privacy', 'Visibility of new videos', Object.entries(PRIVACY)),

@@ -52,27 +52,21 @@ Recording starts by itself in these games. Other games are not detected yet.
 - Windows 10 or 11
 - An NVIDIA graphics card (recording uses NVENC)
 - [ffmpeg](https://ffmpeg.org/) — `winget install Gyan.FFmpeg`
-- [Python 3.12](https://www.python.org/) to build it
 - A Google account with a YouTube channel
 
 The game has to run in borderless or windowed mode.
 
 ## Installation
 
-1. Clone the repo and build the app:
-   ```bat
-   git clone https://github.com/oHaruki/riftclip.git
-   cd riftclip
-   .\packaging\build.cmd
-   ```
-
+1. Download the ZIP from the [latest release](https://github.com/oHaruki/riftclip/releases/latest) and unpack it. Keep the whole folder together, the exe needs the files next to it.
 2. Set up YouTube as described [below](#setting-up-youtube).
+3. Start `riftclip.exe` and click **Connect YouTube**.
 
-3. Start `dist\riftclip\riftclip.exe` and click **Connect YouTube**. Keep the whole folder together, the exe needs the files next to it.
+Windows may warn about an unknown publisher because the exe is not signed. Click **More info > Run anyway**.
 
 Closing or minimising the window keeps the recorder running in the tray. Right-click the tray icon to quit. "Start with Windows" is in the settings.
 
-To update, quit riftclip, run `git pull` and then `.\packaging\build.cmd` again.
+To update, quit riftclip and replace the folder with the new one. Settings and videos are stored elsewhere and stay.
 
 ### Setting up YouTube
 
@@ -144,7 +138,7 @@ packaging/          build script and PyInstaller recipe
 tests/              unit tests and a simulated match
 ```
 
-Run from source and run the tests:
+Run from source and run the tests (needs [Python 3.12](https://www.python.org/)):
 ```bat
 python -m venv .venv
 .venv\Scripts\pip install -e .
@@ -152,23 +146,12 @@ python -m venv .venv
 .venv\Scripts\python -m unittest
 ```
 
-`tests\fake_match.py` plays through a match with a real recording and a fake YouTube. It opens a flashing, beeping window for about four minutes.
-
----|---|
-| `app.py` | Start and local web server |
-| `desktop.py` | Window and tray icon |
-| `engine.py` | Detects matches, triggers clips |
-| `highlights.py` | League: what counts as a highlight |
-| `tarkov.py` | Tarkov: follows raids through the game's log |
-| `capture.py` | Picture, sound, cutting |
-| `youtube.py` | Login, upload, sync |
-| `store.py` | Settings and video list |
-| `index.html` | The whole interface |
-
-Run the tests:
+Build the app into `dist\riftclip` (quit riftclip first):
 ```bat
-.venv\Scripts\python -m unittest discover tests
+.\packaging\build.cmd
 ```
+
+A pushed tag like `v0.1.0` builds and publishes a release. It has to match the version in `riftclip/__init__.py`.
 
 `tests\fake_match.py` plays through a match with a real recording and a fake YouTube. It opens a flashing, beeping window for about four minutes.
 

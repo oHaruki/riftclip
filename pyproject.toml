@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "riftclip"
+description = "Free game recorder that keeps your videos on YouTube instead of your disk"
+readme = "README.md"
+license = "AGPL-3.0-only"
+license-files = ["LICENSE"]
+requires-python = ">=3.12"
+authors = [{ name = "Haruki", email = "61766387+oHaruki@users.noreply.github.com" }]
+dynamic = ["version"]
+dependencies = [
+    "requests>=2.32",
+    "numpy>=2.0",
+    "pywin32>=308",
+    "PyAudioWPatch>=0.2.12",
+    "pywebview>=6.0",
+]
+
+[project.optional-dependencies]
+build = ["pyinstaller>=6.0"]
+
+[project.urls]
+Repository = "https://github.com/oHaruki/riftclip"
+
+[project.gui-scripts]
+riftclip = "riftclip.app:main"
+
+[tool.setuptools]
+packages = ["riftclip", "riftclip.games"]
+
+[tool.setuptools.dynamic]
+version = { attr = "riftclip.__version__" }
+
+[tool.setuptools.package-data]
+riftclip = ["assets/*", "web/*", "web/js/*"]

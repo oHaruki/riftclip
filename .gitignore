@@ -1,0 +1,13 @@
+# Secrets
+client_secret*.json
+token.bin
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+
+# Build output
+/build/
+/dist/

@@ -1,0 +1,193 @@
+# riftclip
+
+<div align="center">
+
+**Free game recorder for Windows that keeps your videos on YouTube instead of your disk**
+
+[![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?style=flat-square)](#requirements)
+[![Price](https://img.shields.io/badge/Price-Free-57F287?style=flat-square)](#license)
+[![Python](https://img.shields.io/badge/Python-3.12-blue?style=flat-square&logo=python)](https://www.python.org/)
+[![YouTube](https://img.shields.io/badge/Uploads%20to-YouTube-FF0000?style=flat-square&logo=youtube)](#setting-up-youtube)
+[![Ko-Fi](https://img.shields.io/badge/Support-Ko--fi-FF5E5B?style=flat-square&logo=ko-fi)](https://ko-fi.com/harukidev)
+[![License](https://img.shields.io/badge/License-AGPL--3.0-green?style=flat-square)](LICENSE)
+
+![The library](docs/library.png)
+
+</div>
+
+---
+
+## What is riftclip?
+
+riftclip is a free, open source recording tool for gamers. It sits in the tray, records your matches by itself, saves clips at the press of a key and uploads everything to your own YouTube channel as unlisted videos. The local files are deleted afterwards, so your whole history stays watchable without filling your disk.
+
+No subscription, no watermark, no riftclip account, no ads.
+
+## Supported Games
+
+| Game | Recording | Clip key | Automatic highlights | Timeline |
+|---|---|---|---|---|
+| League of Legends | Full matches | Yes | Multikills, aces, objective steals | Kills, deaths, assists, objectives |
+| Escape from Tarkov | Full raids | Yes | No | Markers set with the clip key |
+
+Recording starts by itself in these games. Other games are not detected yet.
+
+---
+
+## Features
+
+- **Automatic recording** — starts and stops with each match, nothing to press
+- **Automatic highlights** — the best moments become their own clips where the game reports them
+- **Clip key** — F8 saves the last 30 seconds
+- **Match timeline** — jump straight to every moment; "Fights only" skips everything in between
+- **YouTube as storage** — resumable uploads that wait until the match is over, with chapters for every match
+- **Library** — every video grouped by day, with search, filters, favourites, and copying links or deleting in bulk
+- **Alt-Tab stays private** — moments where another window covers the game are cut out
+- **Light on the PC** — the picture is captured and encoded on the graphics card (NVENC)
+
+---
+
+## Requirements
+
+- Windows 10 or 11
+- An NVIDIA graphics card (recording uses NVENC)
+- [ffmpeg](https://ffmpeg.org/) — `winget install Gyan.FFmpeg`
+- [Python 3.12](https://www.python.org/) to build it
+- A Google account with a YouTube channel
+
+The game has to run in borderless or windowed mode.
+
+## Installation
+
+1. Clone the repo and build the app:
+   ```bat
+   git clone https://github.com/oHaruki/riftclip.git
+   cd riftclip
+   .\packaging\build.cmd
+   ```
+
+2. Set up YouTube as described [below](#setting-up-youtube).
+
+3. Start `dist\riftclip\riftclip.exe` and click **Connect YouTube**. Keep the whole folder together, the exe needs the files next to it.
+
+Closing or minimising the window keeps the recorder running in the tray. Right-click the tray icon to quit. "Start with Windows" is in the settings.
+
+To update, quit riftclip, run `git pull` and then `.\packaging\build.cmd` again.
+
+### Setting up YouTube
+
+riftclip uploads through your own Google Cloud project:
+
+1. Create a project in the [Google Cloud Console](https://console.cloud.google.com/) and enable the **YouTube Data API v3**.
+2. Under **Google Auth Platform > Audience**, set the status to **In production**. Google requires a complete branding page for that. In "Testing" only listed test users can log in, and the login expires every 7 days.
+3. Create an OAuth client of the type **Desktop app** and save its JSON file as `%LOCALAPPDATA%\riftclip\client_secret.json`.
+
+The warning "Google hasn't verified this app" is normal for your own project. Videos over 15 minutes need a channel verified at [youtube.com/verify](https://www.youtube.com/verify). YouTube limits uploads per project and day; anything beyond that waits on the PC and uploads later.
+
+---
+
+## Shortcuts
+
+### In game
+| Key | Description |
+|---|---|
+| `F8` | Save the last 30 seconds (key and length can be changed) |
+
+### Library
+| Key | Description |
+|---|---|
+| `Ctrl+F` or `/` | Search by champion, map, title or date |
+| `Ctrl+click`, `Shift+click` | Select one more video, or a range |
+| Right-click | Menu of a video |
+
+### Player
+| Key | Description |
+|---|---|
+| `Space` or `K` | Play / pause |
+| `←` `→` | 5 seconds back / forward |
+| `N` / `P` | Next / previous moment |
+| `Shift+N` / `Shift+P` | Next / previous video of the list |
+| `M` / `F` | Mute / full screen |
+
+---
+
+## How it works
+
+1. While a match runs, ffmpeg records the game area. 30 minutes take about 2.7 GB at 12 Mbit/s, briefly twice that while the file is put together.
+2. In League, Riot's local Live Client API reports kills, deaths and objectives. They become the highlights and the timeline.
+3. Tarkov has no such interface, so riftclip reads the log files the game writes. They show the map and when a raid starts and ends, but no kills.
+4. After the match everything is uploaded, highlights first.
+5. The local file is deleted only once YouTube has finished processing the video. A thumbnail, the stats and, for highlights, a silent 10 second preview stay on the PC.
+
+riftclip films the monitor. It never touches a game or its memory.
+
+**Good to know:** all PC sound is recorded, including Discord and music. The microphone is off by default.
+
+Settings, the video list and the encrypted YouTube login live in `%LOCALAPPDATA%\riftclip`, never in this folder.
+
+---
+
+## Development
+
+```
+riftclip/
+├── app.py          start of the program, actions of the window
+├── server.py       local web server
+├── desktop.py      window and tray icon
+├── engine.py       detects matches, triggers clips
+├── capture.py      picture, sound, cutting
+├── youtube.py      login, upload, sync
+├── store.py        settings and video list
+├── games/          one module per supported game
+└── web/            the interface: plain HTML, CSS and JavaScript
+packaging/          build script and PyInstaller recipe
+tests/              unit tests and a simulated match
+```
+
+Run from source and run the tests:
+```bat
+python -m venv .venv
+.venv\Scripts\pip install -e .
+.venv\Scripts\python -m riftclip
+.venv\Scripts\python -m unittest
+```
+
+`tests\fake_match.py` plays through a match with a real recording and a fake YouTube. It opens a flashing, beeping window for about four minutes.
+
+---|---|
+| `app.py` | Start and local web server |
+| `desktop.py` | Window and tray icon |
+| `engine.py` | Detects matches, triggers clips |
+| `highlights.py` | League: what counts as a highlight |
+| `tarkov.py` | Tarkov: follows raids through the game's log |
+| `capture.py` | Picture, sound, cutting |
+| `youtube.py` | Login, upload, sync |
+| `store.py` | Settings and video list |
+| `index.html` | The whole interface |
+
+Run the tests:
+```bat
+.venv\Scripts\python -m unittest discover tests
+```
+
+`tests\fake_match.py` plays through a match with a real recording and a fake YouTube. It opens a flashing, beeping window for about four minutes.
+
+---
+
+## Support the Project
+
+If riftclip saves your disk, consider supporting development:
+
+[![Ko-Fi](https://img.shields.io/badge/Buy%20me%20a%20coffee-Ko--fi-FF5E5B?style=for-the-badge&logo=ko-fi)](https://ko-fi.com/harukidev)
+
+## Credits
+
+- Champion artwork and symbols come from Riot's [Data Dragon](https://developer.riotgames.com/docs/lol#data-dragon) and [CommunityDragon](https://www.communitydragon.org/). They are loaded when needed and are not part of this repository.
+
+riftclip isn't endorsed by Riot Games or Battlestate Games and doesn't reflect the views or opinions of either. League of Legends and Riot Games are trademarks or registered trademarks of Riot Games, Inc. Escape from Tarkov is a trademark of Battlestate Games.
+
+## License
+
+riftclip is licensed under the **[GNU AGPL-3.0](LICENSE)**.
+
+Copyright © 2026 Haruki ([@oHaruki](https://github.com/oHaruki))

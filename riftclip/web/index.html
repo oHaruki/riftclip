@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>riftclip</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/web/style.css">
+</head>
+<body>
+<nav>
+  <button class="brand" id="brand" aria-label="Home"><img src="/icon" alt=""><span>riftclip</span></button>
+  <div id="links"></div>
+  <div id="groups"></div>
+  <div id="yt"></div>
+  <div id="bottom"></div>
+</nav>
+<header>
+  <button class="square bare" id="prev" aria-label="Back" title="Back"></button><button class="square bare" id="fwd" aria-label="Forward" title="Forward"></button>
+  <div class="find" id="find"><input type="search" id="q" placeholder="Search champion, map, title or date" aria-label="Search all videos" spellcheck="false" autocomplete="off"></div>
+  <div class="chunk push" id="rec" role="status"></div>
+  <button class="chunk extra" id="hot" title="Change key"></button>
+  <button class="chunk extra" id="long" title="Record full matches on / off"></button>
+</header>
+<main>
+  <div class="note" id="note" hidden><p id="noteText"></p><button id="dismiss">Dismiss</button></div>
+  <div id="page"></div>
+</main>
+<div id="picked" hidden></div>
+<div id="menu" popover role="menu"></div>
+<div id="toast" popover="manual" role="status"></div>
+
+<script src="/web/js/core.js"></script>
+<script src="/web/js/frame.js"></script>
+<script src="/web/js/timeline.js"></script>
+<script src="/web/js/home.js"></script>
+<script src="/web/js/cards.js"></script>
+<script src="/web/js/actions.js"></script>
+<script src="/web/js/library.js"></script>
+<script src="/web/js/player.js"></script>
+<script src="/web/js/settings.js"></script>
+<script src="/web/js/main.js"></script>
+</body>
+</html>

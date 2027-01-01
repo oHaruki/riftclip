@@ -1,4 +1,6 @@
-"""Games that do not tell when a match starts: recorded from opening to closing. Never touches the game itself."""
+"""Finds the other games and records their matches, or from opening to closing where nothing tells when a match starts.
+
+Never touches the game itself."""
 import ctypes
 import time
 from ctypes import wintypes
@@ -62,16 +64,48 @@ def find_game(config):
     return found[0] if found else None
 
 
+class Live:
+    """A match as far as the game tells about it."""
+
+    def __init__(self, mode=""):
+        self.mode, self.kda, self.result, self.timeline = mode, "", "", []
+        self.ended = 0.0  # wall clock, may lie a few seconds ahead
+
+
+class Tracker:
+    """Knows whether a match is running. One per game, for as long as riftclip runs."""
+
+    def __init__(self):
+        self.match = None
+
+    def running(self):
+        return bool(self.match) and (not self.match.ended or time.time() < self.match.ended)
+
+    def end(self, at):
+        if self.match:
+            self.match.ended = min(self.match.ended or at, at)
+
+    def read(self):
+        """True in a match, False in the menus, None when there is no telling."""
+        raise NotImplementedError
+
+    def skip(self):
+        """The game is closed."""
+        self.match = None
+
+
 class Session:
     """One recording, with the same face to the recorder as league.Highlighter."""
     patience, label = 1, "Full session"
 
-    def __init__(self, config, game, hwnd=None):
-        self.config, self.game, self.hwnd = config, game, hwnd
+    def __init__(self, config, game, hwnd=None, tracker=None):
+        self.config, self.game, self.hwnd, self.tracker = config, game, hwnd, tracker
         self.info = {"champion": "", "champion_key": "", "mode": "", "kda": ""}
         self.timeline, self.result, self.began = [], "", time.time()
 
     def poll(self):
+        if self.tracker and self.tracker.read() is not None:
+            return None  # the game started to tell about its matches
         return [] if win32gui.IsWindow(self.hwnd) and time.time() - self.began < MAX_LENGTH else None
 
     def pressed(self, at):
@@ -88,7 +122,34 @@ class Session:
     def title(self, seconds):
         s = round(seconds)
         length = f"{s // 3600}:{s // 60 % 60:02d}:{s % 60:02d}" if s >= 3600 else f"{s // 60}:{s % 60:02d}"
-        return f"{self.info['mode'] or NAMES[self.game]}, {length}"
+        outcome = {"win": "Victory", "loss": "Defeat"}.get(self.result)
+        return ", ".join(x for x in (self.info["mode"] or NAMES[self.game], outcome, length) if x)
 
     def clip_title(self, clip):
         return f"{clip['label']} {'on' if self.info['mode'] else 'in'} {self.info['mode'] or NAMES[self.game]}"
+
+
+class Match(Session):
+    """One match of a game with a tracker."""
+    label = "Full match"
+
+    def __init__(self, config, game, hwnd, tracker):
+        super().__init__(config, game, hwnd, tracker)
+        self.match = tracker.match
+        self.taken = len(self.match.timeline)  # a second part of a long match only gets what is new
+        self.take()
+
+    def take(self):
+        new = self.match.timeline[self.taken:]
+        self.taken += len(new)
+        self.timeline = sorted(self.timeline + new, key=lambda e: e[0])
+        self.info["mode"], self.info["kda"], self.result = self.match.mode, self.match.kda, self.match.result
+
+    def poll(self):
+        self.tracker.read()
+        self.take()
+        over = self.tracker.match is not self.match or not self.tracker.running()
+        return None if over or not win32gui.IsWindow(self.hwnd) or time.time() - self.began >= MAX_LENGTH else []
+
+    def until(self):
+        return self.match.ended or float("inf")

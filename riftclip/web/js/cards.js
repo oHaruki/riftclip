@@ -26,7 +26,7 @@ function frameOf(c, tag, className, pic, ...kids) {
 }
 const extras = c => { const n = c.kind === 'match' ? siblings.get(c.game_id) : 0; return n ? words(n, 'highlight', 'highlights') : ''; };
 function card(c, short) {  // short: the day is already in the heading above
-  const pic = el('div', { className: 'pic' }, picture(c), badge(c), c.kind === 'match' && league(c) ? score(c.kda) : '', el('span', { className: 'len num', textContent: time(c.duration) }), progress(c));
+  const pic = el('div', { className: 'pic' }, picture(c), badge(c), c.kind === 'match' && c.kda ? score(c.kda) : '', el('span', { className: 'len num', textContent: time(c.duration) }), progress(c));
   const facts = [short ? clock(c.created) : day(c.created), titled(c) !== c.mode && c.mode, extras(c), c.views && words(c.views, 'view', 'views')].filter(Boolean);
   return frameOf(c, 'article', 'card', pic, pic, el('div', { className: 'body' }, el('h3', {}, face(c.champion_key || c.champion), el('span', { textContent: named(c), title: c.title }), c.result ? el('b', { className: c.result, textContent: outcome(c.result) }) : ''),
     el('div', { className: 'meta' }, ...facts.map(f => el('span', { className: 'num', textContent: f })))), ...controls(c));
@@ -34,5 +34,5 @@ function card(c, short) {  // short: the day is already in the heading above
 function row(c, short) {
   const pic = el('div', { className: 'pic' }, picture(c), progress(c));
   return frameOf(c, 'div', 'row', pic, pic, el('div', { style: 'min-width:0' }, el('h3', {}, face(c.champion_key || c.champion), el('span', { textContent: named(c), title: c.title }), c.result ? el('b', { className: c.result, textContent: outcome(c.result) }) : ''), el('small', { textContent: [c.kind === 'match' ? '' : c.label, titled(c) !== c.mode || c.kind !== 'match' ? c.mode : '', extras(c)].filter(Boolean).join(', ') })),
-    league(c) ? score(c.kda) : el('span'), el('span', { className: 'cell num', textContent: time(c.duration) }), el('span', { className: 'cell num seen' + (bad(c) ? ' bad' : ''), 'data-status': c.id, title: status(c), textContent: status(c) }), el('span', { className: 'cell num', textContent: short ? clock(c.created) : format.short(c.created) }), ...controls(c));
+    c.kda ? score(c.kda) : el('span'), el('span', { className: 'cell num', textContent: time(c.duration) }), el('span', { className: 'cell num seen' + (bad(c) ? ' bad' : ''), 'data-status': c.id, title: status(c), textContent: status(c) }), el('span', { className: 'cell num', textContent: short ? clock(c.created) : format.short(c.created) }), ...controls(c));
 }

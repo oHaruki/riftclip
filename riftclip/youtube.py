@@ -174,7 +174,7 @@ class YouTube:
         facts = [clip["champion"], clip["mode"], clip["kda"] and f"KDA {clip['kda']}", when]
         return {"title": clip["title"].replace("<", "").replace(">", "")[:100] or "Clip",
                 "description": "\n".join(f for f in [game, *facts] if f) + self.chapters(clip),
-                "tags": [t for t in (game, clip["champion"], clip["mode"] if clip.get("game") == "tarkov" else "", clip["label"]) if t],
+                "tags": [t for t in (game, clip["champion"], clip["mode"] if (clip.get("game") or "lol") != "lol" else "", clip["label"]) if t],
                 "categoryId": "20"}
 
     @staticmethod

@@ -1,4 +1,5 @@
-"""The supported games. League and Tarkov have their own modules, the rest is recorded as long as it is open."""
+"""The supported games. League and Tarkov have their own modules, some of the others have a tracker that knows when a match runs,
+the rest is recorded as long as it is open."""
 
 # id: (name, programs in lower case); the id is also the name of the switch in the settings
 OTHERS = {

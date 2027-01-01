@@ -29,16 +29,16 @@ No subscription, no watermark, no riftclip account, no ads.
 |---|---|---|---|---|
 | League of Legends | Full matches | Yes | Multikills, aces, objective steals | Kills, deaths, assists, objectives |
 | Escape from Tarkov | Full raids | Yes | No | Markers set with the clip key |
-| Counter-Strike 2 | Full sessions | Yes | No | Markers set with the clip key |
-| Valorant | Full sessions | Yes | No | Markers set with the clip key |
-| Fortnite | Full sessions | Yes | No | Markers set with the clip key |
+| Counter-Strike 2 | Full matches | Yes | No | Kills, deaths, assists, markers |
+| Valorant | Full matches | Yes | No | Markers set with the clip key |
+| Fortnite | Full matches | Yes | No | Markers set with the clip key |
 | Apex Legends | Full sessions | Yes | No | Markers set with the clip key |
 | Overwatch | Full sessions | Yes | No | Markers set with the clip key |
 | Rocket League | Full sessions | Yes | No | Markers set with the clip key |
 | Rainbow Six Siege | Full sessions | Yes | No | Markers set with the clip key |
 | Marvel Rivals | Full sessions | Yes | No | Markers set with the clip key |
 
-Recording starts by itself in these games. A session goes from opening to closing the game, menus included, and is split every 2 hours. Each game can be switched off in the settings. Other games are not detected yet.
+Recording starts by itself in these games. A session goes from opening to closing the game, menus included, and is split every 2 hours. If CS2, Valorant or Fortnite do not tell when a match runs, they are recorded as a session too. Each game can be switched off in the settings. Other games are not detected yet.
 
 ---
 
@@ -116,9 +116,12 @@ YouTube limits uploads per project and day; anything beyond that waits on the PC
 1. While a match runs, ffmpeg records the game area. 30 minutes take about 2.7 GB at 12 Mbit/s, briefly twice that while the file is put together.
 2. In League, Riot's local Live Client API reports kills, deaths and objectives. They become the highlights and the timeline.
 3. Tarkov has no such interface, so riftclip reads the log files the game writes. They show the map and when a raid starts and ends, but no kills.
-4. The other games are found by the name of their program and recorded as long as their window is open.
-5. After the match everything is uploaded, highlights first.
-6. The local file is deleted only once YouTube has finished processing the video. A thumbnail, the stats and, for highlights, a silent 10 second preview stay on the PC.
+4. Counter-Strike 2 reports the match to riftclip through Valve's Game State Integration. For that riftclip puts the file `gamestate_integration_riftclip.cfg` into the game's `cfg` folder; CS2 reads it at its next start. Switching CS2 off in the settings removes it.
+5. For Valorant riftclip asks the Riot Client whether a match is running, for Fortnite it reads the game's log file.
+6. The result of a League match comes from the League client when the game was closed too early to report it.
+7. The other games are found by the name of their program and recorded as long as their window is open.
+8. After the match everything is uploaded, highlights first.
+9. The local file is deleted only once YouTube has finished processing the video. A thumbnail, the stats and, for highlights, a silent 10 second preview stay on the PC.
 
 riftclip films the monitor. It never touches a game or its memory.
 

@@ -2,7 +2,7 @@
 
 let part = 'games';  // the part that is open
 const PARTS = { games: ['Games', 'game'], recording: ['Recording', 'pc'], clips: ['Clips', 'cut'], youtube: ['YouTube', 'cloud'], app: ['App', 'gear'] };
-const ABOUT = { lol: 'Full matches with kills, objectives and automatic highlights', tarkov: 'Full raids with the map' };
+const ABOUT = { lol: 'Full matches with kills, objectives and automatic highlights', tarkov: 'Full raids with the map', cs2: 'Full matches with kills, map and result. Restart CS2 once after switching this on', valorant: 'Full matches with map and result', fortnite: 'Full matches' };
 
 function settings() {
   const c = state.config, channel = state.youtube.channel;

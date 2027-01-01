@@ -15,11 +15,12 @@ import win32con
 import win32gui
 
 from . import capture
-from .games import league, session, tarkov
+from .games import cs2, fortnite, league, riot, session, tarkov, valorant
 from .store import DATA, PENDING, SEGMENTS, THUMBS
 
 urllib3.disable_warnings()  # Riot's local endpoint uses a self-signed certificate
 API = os.environ.get("RIFTCLIP_API", "https://127.0.0.1:2999")
+PATIENCE = 90  # seconds a game gets to tell about its matches before everything is recorded
 
 
 class Engine:
@@ -34,10 +35,14 @@ class Engine:
         self.hotkey_at = None
         self.last_clip = None
         self.raids = tarkov.Log()
+        self.trackers = {"cs2": cs2.CS2(), "valorant": valorant.Valorant(), "fortnite": fortnite.Fortnite()}
+        self.opened = (None, 0)  # window of the running game, since when
+        self.reporting = None    # whether CS2 was asked to report
+        self.asked = set()       # matches whose result the League client does not know
         self.http = requests.Session()
         self.http.trust_env = False
         self.threads = [threading.Thread(target=self._guard, args=(f,), daemon=True)
-                        for f in (self._watch, self._hotkey)]
+                        for f in (self._watch, self._hotkey, self._results)]
 
     def start(self):
         for t in self.threads:
@@ -80,9 +85,62 @@ class Engine:
             elif self.raids.read() and cfg["tarkov"]:
                 high = tarkov.Raid(cfg, self.raids)
                 self._match(hwnd, high, high.poll)
-            if other := session.find_game(cfg):
-                high = session.Session(cfg, *other)
-                self._match(other[1], high, high.poll)
+            if self.reporting != cfg["cs2"] and "RIFTCLIP_DATA" not in os.environ:  # not in tests
+                self.reporting = cfg["cs2"]
+                self.trackers["cs2"].install(cfg["cs2"], int(os.environ.get("RIFTCLIP_PORT", 5178)))
+            other = session.find_game(cfg)
+            for game, tracker in self.trackers.items():
+                if not other or game != other[0]:
+                    tracker.skip()
+            if other:
+                self._other(cfg, *other)
+
+    def _other(self, cfg, game, hwnd):
+        if self.opened[0] != hwnd:
+            self.opened = (hwnd, time.time())
+        tracker = self.trackers.get(game)
+        playing = tracker.read() if tracker else None
+        if playing:
+            high = session.Match(cfg, game, hwnd, tracker)
+        elif playing is None and (not tracker or time.time() - self.opened[1] > PATIENCE):
+            high = session.Session(cfg, game, hwnd, tracker)
+        else:
+            return
+        self._match(hwnd, high, high.poll)
+
+    # -- results of League matches: the game is often closed before it reports them, the client knows them afterwards
+
+    def _ask_result(self):
+        for _ in range(5):
+            found = riot.league_result(riot.league_games(), self.started)
+            if found is not None:
+                return found
+            if self.closing.wait(2):
+                break
+        return ""
+
+    def _results(self):
+        while not self.closing.wait(30):
+            lock = riot.league_lock()
+            if lock and not self.in_game:
+                self._fill_results(lock)
+
+    def _fill_results(self, lock):
+        now = time.time()
+        missing = [c for c in self.store.clips() if c["kind"] == "match" and (c["game"] or "lol") == "lol"
+                   and not c["result"] and (c["id"], lock) not in self.asked]
+        games = riot.league_games(lock) if missing else None
+        if games is None:
+            return
+        for c in missing:
+            found = riot.league_result(games, c["created"])
+            if found:
+                new = {"result": found}
+                if c["state"] == "ready" and c["title"] == league.match_title(c, ""):  # not on YouTube yet
+                    new["title"] = league.match_title(c, found)
+                self.store.update(c["id"], **new)
+            elif found == "" or now - c["created"] > 2 * 3600:
+                self.asked.add((c["id"], lock))  # until the client is started again, maybe with another account
 
     def _league(self, high):
         data = self._fetch()
@@ -182,6 +240,8 @@ class Engine:
             clip_id, info = uuid.uuid4().hex[:12], high.info
             out = PENDING / f"{clip_id}.mp4"
             length = full.finish(out, THUMBS / f"{clip_id}.jpg")
+            if high.game == "lol" and not high.result:
+                high.result = self._ask_result()
             events = [[round(full.position(at), 1), kind, text] for at, kind, text in high.timeline]
             cfg = self.store.config
             self.store.add(id=clip_id, created=self.started, game_id=game_id, kind="match", label=high.label, game=high.game,

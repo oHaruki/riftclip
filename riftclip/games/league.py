@@ -25,6 +25,11 @@ def bare(name):
     return str(name or "").split("#")[0].strip().casefold()
 
 
+def match_title(info, result):
+    outcome = {"win": "Victory", "loss": "Defeat"}.get(result, "")
+    return " ".join(x for x in (info["champion"] or "Match", info["mode"], outcome, info["kda"]) if x)
+
+
 class Highlighter:
     """One instance per match."""
     game, patience, label = "lol", 4, "Full match"
@@ -74,8 +79,7 @@ class Highlighter:
         return float("inf")
 
     def title(self, _seconds):
-        outcome = {"win": "Victory", "loss": "Defeat"}.get(self.result, "")
-        return " ".join(x for x in (self.info["champion"] or "Match", self.info["mode"], outcome, self.info["kda"]) if x)
+        return match_title(self.info, self.result)
 
     def clip_title(self, clip):
         return f"{clip['label']} with {self.info['champion']}" if self.info["champion"] else clip["label"]

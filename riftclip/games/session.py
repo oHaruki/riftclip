@@ -75,8 +75,13 @@ class Live:
 class Tracker:
     """Knows whether a match is running. One per game, for as long as riftclip runs."""
 
+    late = False  # only tells about a match when it is over
+
     def __init__(self):
         self.match = None
+
+    def install(self, on, port):
+        """Asks the game to report, where it has to be asked."""
 
     def running(self):
         return bool(self.match) and (not self.match.ended or time.time() < self.match.ended)
@@ -114,6 +119,10 @@ class Session:
 
     def due(self, now, force=False):
         return None
+
+    def since(self):
+        """Nothing before this moment belongs to the recording."""
+        return 0
 
     def until(self):
         """Nothing after this moment belongs to the recording."""
@@ -153,3 +162,31 @@ class Match(Session):
 
     def until(self):
         return self.match.ended or float("inf")
+
+
+class Late(Session):
+    """A game that says afterwards when the match was: recorded from the start, then cut to it."""
+    FLUSH = 10  # seconds a closed game gets to finish its replay
+
+    def __init__(self, config, game, hwnd, tracker):
+        super().__init__(config, game, hwnd, tracker)
+        self.match = None
+
+    def poll(self):
+        for _ in range(self.FLUSH):
+            self.match = self.tracker.finished()
+            if self.match:
+                self.label, self.info["mode"] = "Full match", self.match.mode
+                return None
+            if win32gui.IsWindow(self.hwnd):
+                break
+            time.sleep(1)
+        return super().poll()
+
+    def since(self):
+        if self.match:
+            return self.match.began
+        return float("inf") if self.tracker.found else 0  # only menus are left after the last match
+
+    def until(self):
+        return self.match.ended if self.match else float("inf")

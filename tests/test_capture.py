@@ -1,12 +1,15 @@
 import tempfile
+import subprocess
 import threading
 import unittest
 from collections import deque
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
 
-from riftclip.capture import RATE, Ring, Video, to_stereo, visible_window
+from riftclip import capture
+from riftclip.capture import AMD, NVIDIA, RATE, MatchFile, Ring, Video, to_stereo, visible_window, ways_to_record
 
 T0 = 1_000_000.0
 
@@ -42,7 +45,7 @@ class Segments(unittest.TestCase):
     def test_list_is_read_piece_by_piece(self):
         video = Video.__new__(Video)
         video.folder, video.fps = Path(tempfile.mkdtemp()), 60
-        video.list, video.segments = video.folder / "list.csv", deque()
+        video.list, video.segments, video.proc = video.folder / "list.csv", deque(), mock.Mock(poll=lambda: None)
         video.origin, video._read, video.lock = None, 0, threading.Lock()
         for i in range(4):
             (video.folder / f"{i}.ts").write_bytes(b"x")
@@ -60,3 +63,67 @@ class Covered(unittest.TestCase):
         self.assertEqual(visible_window(0, 30, 20, [(5, 10)]), (10, 30))
         self.assertEqual(visible_window(0, 30, 20, [(25, None)]), (0, 25))
         self.assertIsNone(visible_window(0, 30, 20, [(15, 22)]))
+
+
+class Cards(unittest.TestCase):
+    def test_the_card_that_shows_the_game_records_it(self):
+        self.assertEqual(ways_to_record(0, [NVIDIA]), [("nvenc", False), ("nvenc", True)])
+        self.assertEqual(ways_to_record(0, [AMD]), [("amf", False), ("amf", True)])
+        self.assertEqual(ways_to_record(0, [AMD, NVIDIA]), [("amf", False), ("amf", True), ("nvenc", True)])
+        self.assertEqual(ways_to_record(0, [0x8086, AMD]), [("amf", True)])
+        self.assertEqual(ways_to_record(0, [0x8086, 0x1414]), [])
+
+    def start(self, works):
+        """Which ways are tried when only `works` does not give up."""
+        tried = []
+
+        def spawn(args, **_):
+            args = [str(a) for a in args]
+            way = ("amf" if "h264_amf" in args else "nvenc", "hwdownload" in args[args.index("-filter_complex") + 1])
+            tried.append(way)
+            return mock.Mock(wait=mock.Mock(side_effect=subprocess.TimeoutExpired("", 2) if way == works else None))
+        with mock.patch.object(capture, "spawn", spawn), \
+             mock.patch.object(capture, "locate", lambda _: ((0, 0, 0, 0, 1920, 1080), ways_to_record(0, [AMD]))):
+            Video(Path(tempfile.mkdtemp()), 1, 60, 12)
+        return tried
+
+    def test_falls_back_and_remembers(self):
+        with mock.patch.dict(Video.proven, clear=True):
+            self.assertEqual(self.start(("amf", True)), [("amf", False), ("amf", True)])
+            self.assertEqual(self.start(("amf", True)), [("amf", True)])
+        with mock.patch.dict(Video.proven, clear=True), self.assertRaises(RuntimeError):
+            self.start(None)
+
+
+class Match(unittest.TestCase):
+    def record(self):
+        folder = Path(tempfile.mkdtemp())
+        ring = Ring(60)
+        ring.t0 = T0
+        video = mock.Mock(origin=T0, lock=threading.Lock(), segments=[])
+        for i in range(10):
+            (folder / f"{i}.ts").write_bytes(b"%d" % i)
+            video.segments.append((folder / f"{i}.ts", float(i), i + 1.0))
+        full = MatchFile(folder, mock.Mock(rings={"desktop": ring}))
+        full.add(video, [(T0 + 4.5, T0 + 5.5)], T0 + 9)  # covered from 4 to 6
+        return full, folder
+
+    def test_segments_are_kept_without_the_covered_ones(self):
+        full, folder = self.record()
+        for i in range(10):
+            (folder / f"{i}.ts").unlink()  # the buffer moves on
+        self.assertEqual([p[0].read_bytes() for p in full.parts], [b"0", b"1", b"2", b"3", b"6", b"7", b"8"])
+        self.assertEqual((full.seconds, full.position(T0 + 2.5), full.position(T0 + 5), full.position(T0 + 6.5)), (7, 2.5, 4, 4.5))
+        self.assertEqual(full.pcm["desktop"].tell(), 7 * RATE * 4)
+        listed = full.listing().splitlines()
+        self.assertEqual([x for x in listed if x.startswith("duration")], ["duration 4.000000", "duration 3.000000"])
+        self.assertEqual(listed[0].count("|"), 3)
+        full.wipe()
+        self.assertEqual(list(folder.iterdir()), [])
+
+    def test_trim(self):
+        full, _ = self.record()
+        self.assertEqual(full.trim(T0 + 2, T0 + 7), 2)
+        self.assertEqual((full.seconds, full.position(T0 + 2), full.position(T0 + 6)), (3, 0, 2))
+        self.assertEqual((full.trim(float("inf"), float("inf")), full.seconds), (0, 0))
+        full.wipe()

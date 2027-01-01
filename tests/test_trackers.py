@@ -78,7 +78,7 @@ class Counter(unittest.TestCase):
         self.assertLessEqual(first.ended, time.time())
 
     def test_file_and_token(self):
-        with tempfile.TemporaryDirectory() as d, mock.patch.object(cs2, "folders", lambda: [Path(d)]):
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(cs2.CS2, "folders", lambda _: [Path(d)]):
             c, again = cs2.CS2(), cs2.CS2()
             self.assertFalse(c.allowed({"auth": {"token": ""}}))
             c.install(True, 5178)
@@ -142,7 +142,7 @@ class Choice(unittest.TestCase):
         engine._match = mock.Mock()
         engine.opened = (1, time.time() - waited)
         if game in engine.trackers:
-            engine.trackers[game] = mock.Mock(read=lambda: playing, match=session.Live())
+            engine.trackers[game] = mock.Mock(read=lambda: playing, match=session.Live(), late=False)
         engine._other(DEFAULTS, game, 1)
         return type(engine._match.call_args[0][1]).__name__ if engine._match.called else None
 

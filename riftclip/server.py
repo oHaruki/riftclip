@@ -111,8 +111,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         length = int(self.headers.get("Content-Length") or 0)
-        if self.path == "/gsi/cs2":
-            return self.cs2(length)
+        if self.path in ("/gsi/cs2", "/gsi/dota2"):
+            return self.reported(self.path[5:], length)
         if not self.local() or self.headers.get("X-Riftclip") != "1" or length > 65536:
             self.close_connection = True
             return self.send({"error": "forbidden"}, 403)
@@ -127,9 +127,9 @@ class Handler(BaseHTTPRequestHandler):
             self.send({"error": str(e)}, 400)
 
 
-    def cs2(self, length):
-        """Counter-Strike reports here; it cannot send our header but knows a token, see games/cs2.py."""
-        tracker = self.server.app.engine.trackers["cs2"]
+    def reported(self, game, length):
+        """Counter-Strike and Dota report here; they cannot send our header but know a token, see games/reporter.py."""
+        tracker = self.server.app.engine.trackers[game]
         try:
             data = json.loads(self.rfile.read(length)) if self.local() and 0 < length <= 65536 else None
         except ValueError:

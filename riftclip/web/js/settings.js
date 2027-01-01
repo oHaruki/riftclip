@@ -2,7 +2,17 @@
 
 let part = 'games';  // the part that is open
 const PARTS = { games: ['Games', 'game'], recording: ['Recording', 'pc'], clips: ['Clips', 'cut'], youtube: ['YouTube', 'cloud'], app: ['App', 'gear'] };
-const ABOUT = { lol: 'Full matches with kills, objectives and automatic highlights', tarkov: 'Full raids with the map', cs2: 'Full matches with kills, map and result. Restart CS2 once after switching this on', valorant: 'Full matches with map and result', fortnite: 'Full matches' };
+const ABOUT = { lol: 'Full matches with kills, objectives and automatic highlights', tarkov: 'Full raids with the map', cs2: 'Full matches with kills, map and result. Restart CS2 once after switching this on', valorant: 'Full matches with map and result', fortnite: 'Full matches',
+  dota2: 'Full matches with hero, kills and result. Needs -gamestateintegration in the launch options on Steam',
+  deadlock: 'Full matches. Needs -condebug in the launch options on Steam',
+  rocketleague: 'Full online matches with goals, arena and result. Restart the game once after switching this on',
+  siege: 'Full matches. Match replays have to be on in the game',
+  pubg: 'Full matches with the map. Replays have to be on in the game, otherwise from opening to closing it',
+  wow: 'Raid bosses, Mythic+ and arenas with the result. Needs the combat log: type /combatlog in the chat',
+  hearthstone: 'Full games with the result. Restart the game once after switching this on',
+  starcraft2: 'Full matches with the races', warthunder: 'Full battles',
+  tanks: 'Full battles. Battle recording has to be on in the game', warships: 'Full battles. Replays have to be on in the game',
+  roblox: 'Every server you play on, without the menus' };
 
 function settings() {
   const c = state.config, channel = state.youtube.channel;

@@ -1,4 +1,5 @@
 """Rolling screen + sound recording. Never touches the game process: it films the monitor."""
+import bisect
 import ctypes
 import os
 import shutil
@@ -17,6 +18,7 @@ import win32gui
 import win32job
 
 BUFFER_SECONDS = 180
+GROUP = 300  # segments ffmpeg opens at once
 RATE = 48000
 NO_WINDOW = subprocess.CREATE_NO_WINDOW
 
@@ -76,17 +78,25 @@ def _call(obj, slot, *args):
     return ctypes.WINFUNCTYPE(ctypes.c_long, *types)(table[slot])(obj, *args)
 
 
+class _AdapterDesc(ctypes.Structure):
+    _fields_ = [("name", ctypes.c_wchar * 128), ("vendor", ctypes.c_uint), ("device", ctypes.c_uint), ("subsys", ctypes.c_uint),
+                ("revision", ctypes.c_uint), ("memory", ctypes.c_size_t * 3), ("luid", ctypes.c_int64)]
+
+
 def dxgi_outputs():
-    """[(adapter index, output index, device name)]"""
+    """([(adapter index, output index, device name)], [vendor of every adapter])"""
     factory = ctypes.c_void_p()
     iid = _Guid(0x770AAE78, 0xF26F, 0x4DBA, (ctypes.c_ubyte * 8)(0xA8, 0x29, 0x25, 0x3C, 0x83, 0xD1, 0xB3, 0x87))
     if ctypes.windll.dxgi.CreateDXGIFactory1(ctypes.byref(iid), ctypes.byref(factory)) != 0:
-        return []
-    found, a = [], 0
+        return [], []
+    found, vendors, a = [], [], 0
     while True:
         adapter = ctypes.c_void_p()
         if _call(factory, 7, ctypes.c_uint(a), ctypes.byref(adapter)) != 0:  # EnumAdapters
             break
+        about = _AdapterDesc()
+        _call(adapter, 8, ctypes.byref(about))  # GetDesc
+        vendors.append(about.vendor)
         o = 0
         while True:
             output = ctypes.c_void_p()
@@ -100,11 +110,38 @@ def dxgi_outputs():
         _call(adapter, 2)
         a += 1
     _call(factory, 2)
-    return found
+    return found, vendors
+
+
+NVIDIA, AMD = 0x10DE, 0x1002
+CODECS = {NVIDIA: "nvenc", AMD: "amf"}
+
+
+def ways_to_record(adapter, vendors):
+    """[(encoder, whether frames go through memory)], best first. The card that shows the game encodes it, so a frame never leaves it.
+
+    Some AMD drivers refuse the captured frames (SubmitInput error 18), a laptop may show the game with a chip that has no
+    encoder here. Then every frame takes the way through memory.
+    """
+    own = CODECS.get(vendors[adapter])
+    others = [CODECS[v] for v in dict.fromkeys(vendors) if v in CODECS and CODECS[v] != own]
+    return ([(own, False), (own, True)] if own else []) + [(codec, True) for codec in others]
+
+
+def encoder(codec, fps, mbps):
+    """A key frame every second, because the recording is cut there."""
+    rate = ["-b:v", f"{mbps}M", "-maxrate", f"{mbps * 3 // 2}M", "-bufsize", f"{mbps * 2}M", "-bf", "0", "-g", fps]
+    if codec == "nvenc":
+        return ["-c:v", "h264_nvenc", "-preset", "p4", "-tune", "ll", "-profile:v", "high", "-rc", "vbr", *rate,
+                "-forced-idr", "1", "-force_key_frames", "expr:gte(t,n_forced)"]
+    # older cards fail with ultralowlatency; ffmpeg 7 cannot force key frames here, the fixed distance is enough.
+    # every segment has to start with the headers, the card only writes them once
+    return ["-c:v", "h264_amf", "-usage", "lowlatency", "-quality", "balanced", "-profile:v", "high", "-rc", "vbr_peak", *rate,
+            "-bsf:v", "dump_extra=freq=keyframe"]
 
 
 def locate(hwnd):
-    """(adapter, output, x, y, w, h) of the game picture on its monitor."""
+    """(adapter, output, x, y, w, h) of the game picture on its monitor, and the ways to record it."""
     monitor = win32api.MonitorFromWindow(hwnd, win32con.MONITOR_DEFAULTTONEAREST)
     info = win32api.GetMonitorInfo(monitor)
     ml, mt, mr, mb = info["Monitor"]
@@ -114,9 +151,10 @@ def locate(hwnd):
     w, h = min(x + w, mr) - left, min(y + h, mb) - top
     if w < 320 or h < 240:
         raise RuntimeError("The game window is not visible")
-    for adapter, output, name in dxgi_outputs():
+    outputs, vendors = dxgi_outputs()
+    for adapter, output, name in outputs:
         if name == info["Device"]:
-            return adapter, output, left - ml, top - mt, w & ~1, h & ~1
+            return (adapter, output, left - ml, top - mt, w & ~1, h & ~1), ways_to_record(adapter, vendors)
     raise RuntimeError("The monitor showing the game was not found")
 
 
@@ -157,6 +195,7 @@ def visible_window(start, end, anchor, hidden):
 
 class Video:
     """ffmpeg writing 1 s segments; old ones are deleted all the time."""
+    proven = {}  # adapter -> the way that worked on it
 
     def __init__(self, folder: Path, hwnd, fps, mbps):
         self.folder, self.fps, self.mbps, self.hwnd = folder, fps, mbps, hwnd
@@ -166,20 +205,37 @@ class Video:
         self.lock = threading.Lock()
         self.log = folder / f"{self.tag}.log"
         self.list = folder / f"{self.tag}.csv"
-        self.place = locate(hwnd)
-        self._start()
+        self.place, ways = locate(hwnd)
+        if not ways:
+            raise RuntimeError("Recording needs an NVIDIA or AMD graphics card")
+        self._choose(ways)
 
-    def _start(self):
+    def _choose(self, ways):
+        """An encoder that cannot do it gives up within a moment, then it is the next one's turn."""
+        known = self.proven.get(self.place[0])
+        if known in ways:
+            self._start(*known)
+            return
+        for way in ways:
+            self._start(*way)
+            try:
+                self.proc.wait(2)
+            except subprocess.TimeoutExpired:
+                self.proven[self.place[0]] = way
+                return
+        raise RuntimeError(f"The graphics card could not record: {self.error()}")
+
+    def _start(self, codec, memory):
         adapter, output, x, y, w, h = self.place
         grab = (f"ddagrab=output_idx={output}:framerate={self.fps}:draw_mouse=1:"
                 f"offset_x={x}:offset_y={y}:video_size={w}x{h}")
+        if memory:  # ffmpeg 8 hands over the colours as they are, older ones convert them here
+            grab += ",hwdownload,format=bgra,scale=out_color_matrix=bt709:out_range=tv:flags=fast_bilinear"
         with open(self.log, "wb") as log:
             self.proc = spawn([
                 FFMPEG, "-hide_banner", "-loglevel", "warning", "-nostats", "-y",
                 "-init_hw_device", f"d3d11va=d:{adapter}", "-filter_complex", grab,
-                "-c:v", "h264_nvenc", "-preset", "p4", "-tune", "ll", "-profile:v", "high", "-rc", "vbr",
-                "-b:v", f"{self.mbps}M", "-maxrate", f"{self.mbps * 3 // 2}M", "-bufsize", f"{self.mbps * 2}M",
-                "-bf", "0", "-g", self.fps, "-forced-idr", "1", "-force_key_frames", "expr:gte(t,n_forced)",
+                *encoder(codec, self.fps, self.mbps),
                 "-f", "segment", "-segment_time", "1", "-segment_format", "mpegts",
                 "-segment_list", self.list, "-segment_list_type", "csv",
                 self.folder / f"{self.tag}_%06d.ts",
@@ -191,6 +247,8 @@ class Video:
 
     def poll(self):
         """Pick up finished segments, drop the ones that left the buffer."""
+        if self.origin is None and not self.alive():
+            self.proven.pop(self.place[0], None)  # it stopped working, look for another way
         try:
             with open(self.list, "rb") as f:  # only what is new, the list grows for the whole match
                 f.seek(self._read)
@@ -375,17 +433,19 @@ class Audio:
 # ---- the whole match -------------------------------------------------------------------------
 
 class MatchFile:
-    """Collects finished segments on disk. Covered moments (alt-tab) are left out."""
+    """Collects finished segments on disk. Covered moments (alt-tab) are left out.
+
+    A kept segment is a second name for the same file, so nothing is copied while the game runs.
+    """
 
     def __init__(self, folder: Path, audio: Audio):
         self.base = folder / f"match_{int(time.time() * 1000)}"
         self.audio = audio
-        self.runs = []       # [path, wall clock of its start, position in the match, seconds]
+        self.parts = []      # (file, wall clock of its start, position in the recording, seconds)
         self.seen = {}       # video -> stream time up to which segments were handled
         self.last = None     # (video, stream end) of the newest kept segment
         self.seconds = 0.0
         self.pcm = {name: open(f"{self.base}.{name}.pcm", "wb") for name in audio.rings}
-        self.out = None
 
     def add(self, video, hidden, until):
         """Take over everything that ended before `until`."""
@@ -399,46 +459,61 @@ class MatchFile:
             start, end = origin + a, origin + b
             if any(h < end and (t is None or t > start) for h, t in hidden):
                 continue
-            if self.last != (video, a):
-                if self.out:
-                    self.out.close()
-                piece = Path(f"{self.base}_{len(self.runs):03d}.ts")
-                self.out = open(piece, "wb")
-                self.runs.append([piece, start, self.seconds, 0.0])
-            run = self.runs[-1]
-            with open(path, "rb") as f:
-                shutil.copyfileobj(f, self.out, 1 << 20)
-            wall = run[1] + run[3]
-            run[3] += b - a
+            wall = self.parts[-1][1] + self.parts[-1][3] if self.last == (video, a) else start
+            file = Path(f"{self.base}_{len(self.parts):06d}.ts")
+            try:
+                os.link(path, file)
+            except OSError:  # a disk without that feature
+                shutil.copyfile(path, file)
+            self.parts.append((file, wall, self.seconds, b - a))
+            self.seconds += b - a
             for name, ring in self.audio.rings.items():
                 # whole samples, counted from the start so nothing adds up over an hour
                 have = self.pcm[name].tell() // 4
-                want = round((run[2] + run[3]) * RATE)
+                want = round(self.seconds * RATE)
                 self.pcm[name].write(ring.read(wall, wall + (want - have) / RATE).tobytes())
-            self.seconds = run[2] + run[3]
             self.last = (video, b)
+
+    def trim(self, since, until):
+        """Some games only tell afterwards when the match began or ended."""
+        kept = [p for p in self.parts if p[1] + p[3] > since and p[1] < until]
+        skip = kept[0][2] if kept else 0.0
+        self.parts = [(f, wall, at - skip, length) for f, wall, at, length in kept]
+        self.seconds = self.parts[-1][2] + self.parts[-1][3] if kept else 0.0
+        return skip
 
     def position(self, wall):
         """Second in the finished video for a wall clock moment."""
-        best = 0.0
-        for _, start, at, length in self.runs:
-            if wall >= start:
-                best = at + min(wall - start, length)
-        return best
+        i = bisect.bisect_right(self.parts, wall, key=lambda p: p[1]) - 1
+        if i < 0:
+            return 0.0
+        _, start, at, length = self.parts[i]
+        return at + min(wall - start, length)
 
     def close(self):
-        for f in [self.out, *self.pcm.values()]:
-            if f:
-                f.close()
+        for f in self.pcm.values():
+            f.close()
 
-    def finish(self, out: Path, thumb: Path):
+    def listing(self):
+        """For ffmpeg: groups of segments that belong together. Opening every one on its own would take minutes."""
+        groups, after = [], None
+        for file, wall, _, length in self.parts:
+            if after is None or abs(wall - after) > .001 or len(groups[-1][0]) >= GROUP:
+                groups.append([[], 0.0])
+            groups[-1][0].append(file.as_posix())
+            groups[-1][1] += length
+            after = wall + length
+        return "".join(f"file {quoted('concat:' + '|'.join(files))}\nduration {seconds:.6f}\n" for files, seconds in groups)
+
+    def finish(self, out: Path, thumb: Path, skip=0.0):
+        """`skip` is what trim() cut off at the start, the sound still has it."""
         self.close()
         listing, temp = Path(f"{self.base}.txt"), out.with_suffix(".part.mp4")
         try:
-            listing.write_text("".join(f"file '{r[0].as_posix()}'\nduration {r[3]:.6f}\n" for r in self.runs), "utf-8")
-            args = ["-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", listing]
-            args += sound_args([f"{self.base}.{name}.pcm" for name in self.pcm])
-            run([*args, temp], timeout=1800)
+            listing.write_text(self.listing(), "utf-8")
+            args = ["-v", "error", "-y", "-protocol_whitelist", "file,concat", "-f", "concat", "-safe", "0", "-i", listing]
+            args += sound_args([f"{self.base}.{name}.pcm" for name in self.pcm], skip)
+            run([*args, "-t", f"{self.seconds:.6f}", temp], timeout=1800)
             temp.replace(out)
             make_thumb(out, self.seconds / 2, thumb)
         finally:
@@ -463,16 +538,21 @@ def make_preview(video, length, out):
     start = max(0, length - 11)
     try:
         run(["-v", "error", "-y", "-ss", f"{start:.2f}", "-t", 10, "-i", video, "-an", "-vf", "scale=640:-2,fps=30",
-             "-c:v", "h264_nvenc", "-preset", "p2", "-b:v", "900k", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out])
+             "-c:v", "libx264", "-preset", "veryfast", "-b:v", "900k", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out])
     except (RuntimeError, OSError):
         out.unlink(missing_ok=True)  # the clip itself is fine without it
 
 
-def sound_args(files):
+def quoted(path):
+    """For ffmpeg's lists; a Windows user may be called O'Brien."""
+    return "'" + path.replace("'", "'\\''") + "'"
+
+
+def sound_args(files, skip=0.0):
     """Video copied from input 0, the raw sound files mixed to one AAC track."""
     args = []
     for f in files:
-        args += ["-f", "s16le", "-ar", RATE, "-ac", 2, "-i", f]
+        args += ["-f", "s16le", "-ar", RATE, "-ac", 2, "-ss", f"{skip:.6f}", "-i", f]
     if len(files) > 1:
         args += ["-filter_complex", "[1:a][2:a]amix=inputs=2:normalize=0[a]", "-map", "0:v", "-map", "[a]"]
     else:
@@ -489,7 +569,7 @@ def make_clip(video: Video, audio: Audio, start, end, out: Path, thumb: Path):
     listing, temp = work.with_suffix(".txt"), work.with_suffix(".part.mp4")
     sounds = []
     try:
-        listing.write_text("".join(f"file '{p.as_posix()}'\n" for p in paths), "utf-8")
+        listing.write_text("".join(f"file {quoted(p.as_posix())}\n" for p in paths), "utf-8")
         args = ["-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", listing]
         for name, ring in audio.rings.items():
             raw = work.with_suffix(f".{name}.pcm")

@@ -32,13 +32,27 @@ No subscription, no watermark, no riftclip account, no ads.
 | Counter-Strike 2 | Full matches | Yes | No | Kills, deaths, assists, markers |
 | Valorant | Full matches | Yes | No | Markers set with the clip key |
 | Fortnite | Full matches | Yes | No | Markers set with the clip key |
+| Dota 2 ¹ | Full matches | Yes | No | Kills, deaths, assists, markers |
+| Deadlock ¹ | Full matches | Yes | No | Markers set with the clip key |
+| Rocket League | Full online matches | Yes | No | Goals, markers |
+| Rainbow Six Siege ² | Full matches | Yes | No | Markers set with the clip key |
+| PUBG: Battlegrounds ² | Full matches | Yes | No | Markers set with the clip key |
+| World of Warcraft ³ | Raid bosses, Mythic+, arenas | Yes | No | Bosses of a dungeon, markers |
+| Hearthstone | Full games | Yes | No | Markers set with the clip key |
+| StarCraft II | Full matches | Yes | No | Markers set with the clip key |
+| War Thunder | Full battles | Yes | No | Markers set with the clip key |
+| World of Tanks ² | Full battles | Yes | No | Markers set with the clip key |
+| World of Warships ² | Full battles | Yes | No | Markers set with the clip key |
+| Roblox | Every server you play on | Yes | No | Markers set with the clip key |
 | Apex Legends | Full sessions | Yes | No | Markers set with the clip key |
 | Overwatch | Full sessions | Yes | No | Markers set with the clip key |
-| Rocket League | Full sessions | Yes | No | Markers set with the clip key |
-| Rainbow Six Siege | Full sessions | Yes | No | Markers set with the clip key |
 | Marvel Rivals | Full sessions | Yes | No | Markers set with the clip key |
 
-Recording starts by itself in these games. A session goes from opening to closing the game, menus included, and is split every 2 hours. If CS2, Valorant or Fortnite do not tell when a match runs, they are recorded as a session too. Each game can be switched off in the settings. Other games are not detected yet.
+¹ Needs a launch option on Steam (right-click the game > Properties): `-gamestateintegration` for Dota 2, `-condebug` for Deadlock.  
+² Replays have to be switched on in the settings of the game.  
+³ Needs the combat log: type `/combatlog` in the chat.
+
+Recording starts by itself in these games. Apex Legends, Overwatch and Marvel Rivals do not tell when a match runs, so they are recorded as a session: from opening to closing the game, menus included, split every 2 hours. The same happens when one of the other games does not answer, for example without its launch option. Each game can be switched off in the settings. Other games are not detected yet.
 
 ---
 
@@ -51,14 +65,14 @@ Recording starts by itself in these games. A session goes from opening to closin
 - **YouTube as storage** — resumable uploads that wait until the match is over, with chapters for every match
 - **Library** — every video grouped by day, with search, filters, favourites, and copying links or deleting in bulk
 - **Alt-Tab stays private** — moments where another window covers the game are cut out
-- **Light on the PC** — the picture is captured and encoded on the graphics card (NVENC)
+- **Light on the PC** — the picture is captured and encoded on the graphics card (NVIDIA or AMD)
 
 ---
 
 ## Requirements
 
 - Windows 10 or 11
-- An NVIDIA graphics card (recording uses NVENC)
+- An NVIDIA or AMD graphics card
 - [ffmpeg](https://ffmpeg.org/) — `winget install Gyan.FFmpeg`
 - A Google account with a YouTube channel
 
@@ -113,17 +127,24 @@ YouTube limits uploads per project and day; anything beyond that waits on the PC
 
 ## How it works
 
-1. While a match runs, ffmpeg records the game area. 30 minutes take about 2.7 GB at 12 Mbit/s, briefly twice that while the file is put together.
+1. While a match runs, ffmpeg records the game area. 30 minutes take about 2.7 GB at 12 Mbit/s, briefly twice that while the file is put together after the match. The card that shows the game also encodes it. If an AMD driver refuses that, every picture takes a detour through memory, which costs a little more.
 2. In League, Riot's local Live Client API reports kills, deaths and objectives. They become the highlights and the timeline.
 3. Tarkov has no such interface, so riftclip reads the log files the game writes. They show the map and when a raid starts and ends, but no kills.
 4. Counter-Strike 2 reports the match to riftclip through Valve's Game State Integration. For that riftclip puts the file `gamestate_integration_riftclip.cfg` into the game's `cfg` folder; CS2 reads it at its next start. Switching CS2 off in the settings removes it.
 5. For Valorant riftclip asks the Riot Client whether a match is running, for Fortnite it reads the game's log file.
 6. The result of a League match comes from the League client when the game was closed too early to report it.
-7. The other games are found by the name of their program and recorded as long as their window is open.
-8. After the match everything is uploaded, highlights first.
-9. The local file is deleted only once YouTube has finished processing the video. A thumbnail, the stats and, for highlights, a silent 10 second preview stay on the PC.
+7. The other games are asked or read in the way their makers intended:
+   - **Dota 2** reports like Counter-Strike, with the same kind of file in its `cfg` folder.
+   - **Rocket League** has a Stats API. riftclip switches it on by setting `PacketSendRate` in `TAGame\Config\DefaultStatsAPI.ini` (or `TAStatsAPI.ini`).
+   - **Hearthstone** writes its games down once `log.config` and `client.config` ask for it, the same way deck trackers do it.
+   - **StarCraft II** and **War Thunder** answer questions on this PC by themselves.
+   - **Deadlock**, **World of Warcraft** and **Roblox** write log files.
+   - **Siege**, **World of Tanks** and **World of Warships** write replay files while a match runs. **PUBG** completes its replay after the match, so riftclip records from the start and cuts the video to the match.
+8. Games are found by the name of their program.
+9. After the match everything is uploaded, highlights first.
+10. The local file is deleted only once YouTube has finished processing the video. A thumbnail, the stats and, for highlights, a silent 10 second preview stay on the PC.
 
-riftclip films the monitor. It never touches a game or its memory.
+riftclip films the monitor. It never touches a running game or its memory.
 
 **Good to know:** all PC sound is recorded, including Discord and music. The microphone is off by default.
 

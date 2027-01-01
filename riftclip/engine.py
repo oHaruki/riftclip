@@ -15,7 +15,7 @@ import win32con
 import win32gui
 
 from . import capture
-from .games import cs2, fortnite, league, riot, session, tarkov, valorant
+from .games import cs2, dota, fortnite, league, local, logs, replays, riot, rocketleague, session, tarkov, valorant
 from .store import DATA, PENDING, SEGMENTS, THUMBS
 
 urllib3.disable_warnings()  # Riot's local endpoint uses a self-signed certificate
@@ -35,9 +35,14 @@ class Engine:
         self.hotkey_at = None
         self.last_clip = None
         self.raids = tarkov.Log()
-        self.trackers = {"cs2": cs2.CS2(), "valorant": valorant.Valorant(), "fortnite": fortnite.Fortnite()}
+        self.trackers = {"cs2": cs2.CS2(), "valorant": valorant.Valorant(), "fortnite": fortnite.Fortnite(), "dota2": dota.Dota(),
+                         "deadlock": logs.Deadlock(), "rocketleague": rocketleague.RocketLeague(), "siege": replays.Siege(),
+                         "pubg": replays.Pubg(), "wow": logs.Warcraft(), "hearthstone": logs.Hearthstone(),
+                         "starcraft2": local.StarCraft(), "warthunder": local.WarThunder(), "tanks": replays.Tanks(),
+                         "warships": replays.Warships(), "roblox": logs.Roblox()}
         self.opened = (None, 0)  # window of the running game, since when
-        self.reporting = None    # whether CS2 was asked to report
+        self.reporting = {}      # which games were asked to report
+        self.closed = set()      # games whose tracker knows that they are closed
         self.asked = set()       # matches whose result the League client does not know
         self.http = requests.Session()
         self.http.trust_env = False
@@ -85,22 +90,26 @@ class Engine:
             elif self.raids.read() and cfg["tarkov"]:
                 high = tarkov.Raid(cfg, self.raids)
                 self._match(hwnd, high, high.poll)
-            if self.reporting != cfg["cs2"] and "RIFTCLIP_DATA" not in os.environ:  # not in tests
-                self.reporting = cfg["cs2"]
-                self.trackers["cs2"].install(cfg["cs2"], int(os.environ.get("RIFTCLIP_PORT", 5178)))
-            other = session.find_game(cfg)
             for game, tracker in self.trackers.items():
-                if not other or game != other[0]:
-                    tracker.skip()
+                if self.reporting.get(game) != cfg[game] and "RIFTCLIP_DATA" not in os.environ:  # not in tests
+                    self.reporting[game] = cfg[game]
+                    tracker.install(cfg[game], int(os.environ.get("RIFTCLIP_PORT", 5178)))
+            other = session.find_game(cfg)
+            for game in self.trackers.keys() - self.closed - {other and other[0]}:
+                self.trackers[game].skip()
+                self.closed.add(game)
             if other:
                 self._other(cfg, *other)
 
     def _other(self, cfg, game, hwnd):
         if self.opened[0] != hwnd:
             self.opened = (hwnd, time.time())
+        self.closed.discard(game)
         tracker = self.trackers.get(game)
         playing = tracker.read() if tracker else None
-        if playing:
+        if tracker and tracker.late:
+            high = session.Late(cfg, game, hwnd, tracker)
+        elif playing:
             high = session.Match(cfg, game, hwnd, tracker)
         elif playing is None and (not tracker or time.time() - self.opened[1] > PATIENCE):
             high = session.Session(cfg, game, hwnd, tracker)
@@ -224,7 +233,7 @@ class Engine:
                 self._save(c, videos, audio, hidden, high, game_id)
             if full:
                 for v in videos:
-                    full.add(v, hidden, min(time.time(), high.until()))
+                    full.add(v, hidden, time.time())
             audio.stop()
             for v in videos:
                 v.wipe()
@@ -235,16 +244,18 @@ class Engine:
     def _save_match(self, full, high, game_id):
         self.busy = "Saving the match"
         try:
+            since = high.since()
+            skip = full.trim(since, high.until())
             if full.seconds < 60:
                 return
             clip_id, info = uuid.uuid4().hex[:12], high.info
             out = PENDING / f"{clip_id}.mp4"
-            length = full.finish(out, THUMBS / f"{clip_id}.jpg")
+            length = full.finish(out, THUMBS / f"{clip_id}.jpg", skip)
             if high.game == "lol" and not high.result:
                 high.result = self._ask_result()
-            events = [[round(full.position(at), 1), kind, text] for at, kind, text in high.timeline]
+            events = [[round(full.position(at), 1), kind, text] for at, kind, text in high.timeline if at >= since]
             cfg = self.store.config
-            self.store.add(id=clip_id, created=self.started, game_id=game_id, kind="match", label=high.label, game=high.game,
+            self.store.add(id=clip_id, created=max(self.started, since), game_id=game_id, kind="match", label=high.label, game=high.game,
                            champion=info["champion"], champion_key=info["champion_key"], mode=info["mode"],
                            kda=info["kda"], duration=length, size=out.stat().st_size, title=high.title(length), file=out.name,
                            state="ready", approved=int(cfg["auto_upload"]), progress=0, privacy=cfg["privacy"],

@@ -75,6 +75,9 @@ class Highlighter:
     def pressed(self, at):
         pass
 
+    def since(self):
+        return 0
+
     def until(self):
         return float("inf")
 
